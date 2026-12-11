@@ -12,9 +12,9 @@ Architecture: v4 (Next.js 16 on Vercel, MongoDB Atlas native driver + Zod, Cloud
 | 4 | Admin CMS (incl. AI Lab) | **Implemented locally, awaiting approval** (started on your instruction "continue Phase 4"; Phase 3 gates below are still open) |
 | 5 | Media (Cloudinary) | **Implemented locally, awaiting approval** (Phase 4 approval was not given before this started; Phase 2 and 3 Vercel gates still open) |
 | 6 | Public 2D site | **Implemented locally, awaiting approval** (Phases 4 and 5 were not explicitly approved before this started; Phase 2 and 3 Vercel gates still open) |
-| 7 | 3D Digital Universe | Not started |
-| 8 | AI chatbot | Not started |
-| 9 | Contact flow | Not started |
+| 7 | 3D Digital Universe | **Implemented locally; you approved it in chat (2026-12-11)**. Vercel gates and real-device checks still open |
+| 8 | AI chatbot | **Implemented locally, awaiting approval** (Phase 7 approval was given in chat; real Gemini calls NOT yet exercised: no API key available) |
+| 9 | Contact flow | **Implemented locally, awaiting approval** (started together with Phase 8 on your instruction) |
 | 10 | Hardening and launch | Not started |
 
 ## Current gate status (2026-12-11)
@@ -31,6 +31,48 @@ Architecture: v4 (Next.js 16 on Vercel, MongoDB Atlas native driver + Zod, Cloud
 | Diagnostic route `/api/diag/client-ip` | **Kept on purpose** until IP verification passes; protected by `DIAG_TOKEN` |
 | Temporary credentials (`admin` / dev password) | **Local development only.** Must never be deployed to a publicly reachable Preview or Production. Final values to be supplied by the user |
 | Security controls (IP validation, rate limiting, CSRF, Origin, sessions) | Unchanged; none weakened or bypassed |
+
+## Phases 8 and 9: AI assistant and contact flow (2026-12-11)
+
+### Phase 8: assistant ("Ask about Tushar")
+- **Endpoint:** `POST /api/chat` (AI SDK v7 `generateText` + `@ai-sdk/google`, model from `GEMINI_MODEL`). Non-streaming by design: smaller client bundle and a fully validated JSON reply.
+- **Gate order, all before the model is called and all fail-closed:** same-origin, JSON and size cap (40 KB), strict schema (roles user/assistant only), per-IP limit (MongoDB, 20/hour), feature switches (`AI_ENABLED`, API key, `settings.chat.enabled`), input length (`maxInputChars`), daily request budget, daily token budget (reserved up front from a conservative estimate). No client IP, store down or misconfiguration returns a controlled 503. A model failure returns a generic 502 with no provider text.
+- **Knowledge:** built only from the public data layer: published content plus notes that are published AND approved for chat. Drafts, admin notes, unapproved notes and contact messages are unreachable (leakage test with seeded private data).
+- **Tools:** `focusNode` (returns a validated action; the browser validates it again with `parseFocusAction`; unknown or extra-key actions are dropped), `sendMessageToTushar` (prepares a DRAFT only: no database write, no sending), `lookupNotes` (read-only, approved notes).
+- **Privacy:** conversations are not stored or logged; monitoring gets error metadata only. The widget says so.
+- **UI:** lazy-loaded panel (Escape closes and returns focus), plain-text rendering only. The 2D site shows a "Show this in the 3D universe" link; the universe applies the action to the camera. The launcher is hidden unless `AI_ENABLED` and the API key are set (evaluated at build/revalidate time: redeploy after adding the key).
+
+### Phase 9: contact flow
+- **Two explicit steps:** `POST /api/contact/prepare` validates and returns a 15-minute token bound to a hash of the exact text; the visitor reviews and presses Send; `POST /api/contact` stores the message only with a matching token. Single use: the token id sits under the unique `confirmJti` index (replay returns 409).
+- **Abuse controls:** same-origin, JSON-only, 16 KB cap, strict schema (no control characters, valid email), honeypot (silently ignored), MongoDB rate limits (prepare 20/hour, send 5/hour per IP), fail-closed. Client IPs are stored only as an HMAC hash.
+- **Chat hand-off:** the assistant can only pre-fill the same form; the visitor adds name and email, reviews and presses Send.
+- **Admin inbox:** `/admin-console/messages` (filters, plain-text display, mark read/archive/spam; delete only after archive or spam; audited without message text). Uses the existing session, Origin and CSRF checks.
+- The Contact section always shows the form (links optional); the Contact node no longer requires social links.
+- **Not done:** no email or push notification on a new message (no provider specified); messages appear in the admin inbox.
+
+### Results
+- tsc and ESLint clean; production build passes. Vitest: 34 files / 296 tests (new: contact 14, chat 16). Playwright: **33/33** (8 new: contact validation, review-before-send, honeypot, API refusals, assistant UI with mocked replies, hostile actions ignored, cross-origin chat refused, axe with the panel open).
+- Bundle (gzip): pages 141.3 KB (budget 150), `/universe` 143.6 KB, lazy 3D 238.2 KB (budget 260), non-3D total 216.8 KB (alarm 260). The home page still loads no Three.js.
+- Auth, sessions, CSRF, Origin checks, IP handling and published-only reads are unchanged. One rate-limit policy was added (`contactPrepareIp`); none weakened.
+
+### Limitations and to-do
+- **The real Gemini call has not been exercised** (no API key here). Tests use the SDK's mock model and the browser tests mock `/api/chat`. Set `GOOGLE_GENERATIVE_AI_API_KEY` (optionally `GEMINI_MODEL`) in Vercel, redeploy, and try it on a Preview. Prompt-injection resistance rests on the system prompt plus the fact that tools can neither write nor send; it has not been red-teamed against a live model.
+- The per-IP chat limit uses the fixed policy (20/hour); `settings.chat.perIpPerHour` is not wired to the limiter yet.
+- Fixed-window limiters allow up to 2x bursts across a window boundary (unchanged trade-off).
+- e2e runs with `VERCEL=1` and an `x-vercel-forwarded-for` header standing in for Vercel; the real header still needs the outstanding Vercel IP verification.
+- Everything was verified locally only.
+
+## Phase 7: 3D Digital Universe (2026-12-11)
+
+- **Route:** `/universe` (static ISR). The 2D site stays the default; its hero links to `/universe` and never loads 3D code.
+- **Nodes:** About, Selected Work, Skills, Experience, AI Lab, Contact. A node appears only if enabled in Settings AND it has published content. Drafts and private data never reach the scene.
+- **Stack:** React Three Fiber + Three.js lazy-loaded (`next/dynamic`, `ssr:false`) from `src/components/scene/` only (ESLint-enforced). Camera uses damped interpolation in `useFrame` (no GSAP). Zustand holds scene state.
+- **Accessibility and fallbacks:** keyboard section nav, Escape returns to overview and the trigger, hash deep links with back/forward, live region. Reduced motion, save-data or low-end devices do not auto-start (a "Launch the 3D universe" button is offered). No WebGL or a lost context falls back to the 2D view with a message that stays visible.
+- **Chatbot hook:** `applyFocusAction` validates `{type:"focusNode", nodeId}` strictly (unknown ids, extra keys rejected). Phase 8 uses it.
+- **Final review (2026-12-11):** hero-card overlap at 1280x800 fixed; screenshots reviewed (dark/light overview, mobile overview and panel, no-WebGL fallback, reduced-motion view, desktop 2D home, open panel) and issues found were fixed (mobile hero covering a node, cramped panel heading, over-bright active node).
+- **Security:** no changes to authentication, rate limiting, CSRF/Origin checks, IP handling or published-content restrictions.
+- **Limitations:** 3D verified only in headless Chrome with software WebGL; real GPU and phone hardware untested. CSP not revisited yet (Phase 10). **Rotate the Cloudinary API secret that was pasted in chat before production.**
+- `npm run e2e` overwrites `.next` with its test build; run `npm run build` afterwards.
 
 ## Phase 6: Public 2D site (2026-12-11)
 

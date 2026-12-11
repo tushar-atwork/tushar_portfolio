@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { ChatLauncher } from "@/components/chat/chat-launcher";
+import { chatAvailable } from "@/lib/chat/available";
 import { loadSiteData } from "@/lib/site/data";
 import { ogImageUrl } from "@/lib/site/seo";
 import { SiteHeader } from "./_components/site-header";
@@ -33,6 +35,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <footer className="site-footer">
         <p>© {new Date().getFullYear()} {profile?.name ?? "Tushar"}</p>
       </footer>
+      {chatAvailable() && <ChatLauncher mode="site" />}
     </>
   );
 }

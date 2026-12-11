@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const NAV: Array<[string, string]> = [
   ["", "Dashboard"], ["profile", "Profile"], ["projects", "Projects"], ["ai-lab", "AI Lab"],
-  ["skills", "Skills"], ["experience", "Experience"], ["notes", "AI notes"], ["settings", "Settings"], ["audit", "Audit log"],
+  ["skills", "Skills"], ["experience", "Experience"], ["notes", "AI notes"], ["messages", "Messages"], ["settings", "Settings"], ["audit", "Audit log"],
 ];
 
 // First check. Layouts do not re-render on client navigation, so every page

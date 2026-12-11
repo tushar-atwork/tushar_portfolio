@@ -30,6 +30,7 @@ export const RATE_POLICIES = {
   aiChatIp: { limit: 20, windowSec: 3600 },
   // Contact form.
   contactIp: { limit: 5, windowSec: 3600 },
+  contactPrepareIp: { limit: 20, windowSec: 3600 },
   // Admin uploads, per admin session.
   uploadSession: { limit: 30, windowSec: 600 },
 } as const satisfies Record<string, RatePolicy>;

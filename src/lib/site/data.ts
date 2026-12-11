@@ -47,7 +47,7 @@ export const loadSiteData = cache(async (): Promise<SiteData> => {
     ["skills", skills.length > 0],
     ["experience", experience.length > 0],
     ["ai-lab", aiExperiments.items.length > 0],
-    ["contact", !!profile && profile.socialLinks.length > 0],
+    ["contact", !!profile],
   ];
   return {
     profile, settings,

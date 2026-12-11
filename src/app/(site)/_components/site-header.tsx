@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { NavItem } from "@/lib/site/data";
-import { ThemeToggle } from "./theme-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function SiteHeader({ name, nav, defaultTheme }: { name: string; nav: NavItem[]; defaultTheme: "system" | "light" | "dark" }) {
   return (

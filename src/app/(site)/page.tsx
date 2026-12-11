@@ -5,7 +5,7 @@ import { About, Contact, Experience, Hero, ProjectCard, Skills } from "./_compon
 export const revalidate = 3600;
 
 export default async function HomePage() {
-  const { profile, projects, skills, experience, aiExperiments, cloudName, settings } = await loadSiteData();
+  const { profile, projects, skills, experience, aiExperiments, cloudName, settings, nav } = await loadSiteData();
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const jsonLd = profile && {
     "@context": "https://schema.org",
@@ -22,7 +22,7 @@ export default async function HomePage() {
   return (
     <>
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
-      <Hero profile={profile} cloudName={cloudName} hasWork={projects.length > 0} />
+      <Hero profile={profile} cloudName={cloudName} hasWork={projects.length > 0} hasUniverse={nav.length > 0} />
       <div className="container-narrow">
         {profile && (profile.bio || profile.location) && <About profile={profile} />}
         {projects.length > 0 && (

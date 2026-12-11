@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ContactForm } from "@/components/contact-form";
 import type { AiExperimentListItem, ExperiencePublic, ProfilePublic, ProjectListItem, SkillPublic } from "@/lib/data/public";
 import { formatRange } from "@/lib/site/format";
 import { safeHref } from "@/lib/site/safe-url";
@@ -24,7 +25,7 @@ export function ProjectCard({ p, cloudName, basePath = "/projects" }: { p: Proje
   );
 }
 
-export function Hero({ profile, cloudName, hasWork }: { profile: ProfilePublic | null; cloudName: string | null; hasWork: boolean }) {
+export function Hero({ profile, cloudName, hasWork, hasUniverse = false }: { profile: ProfilePublic | null; cloudName: string | null; hasWork: boolean; hasUniverse?: boolean }) {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-inner">
@@ -34,7 +35,12 @@ export function Hero({ profile, cloudName, hasWork }: { profile: ProfilePublic |
             <>
               <p className="hero-headline">{profile.headline}</p>
               {profile.identity && <p className="muted">{profile.identity}</p>}
-              {hasWork && <p><a className="button" href="#work">View selected work</a></p>}
+              {(hasWork || hasUniverse) && (
+                <p className="hero-actions">
+                  {hasWork && <a className="button" href="#work">View selected work</a>}
+                  {hasUniverse && <Link className="button button-secondary" href="/universe">Explore the 3D universe</Link>}
+                </p>
+              )}
             </>
           ) : (
             <p className="muted">Portfolio coming soon.</p>
@@ -103,13 +109,15 @@ export function Experience({ items }: { items: ExperiencePublic[] }) {
 
 export function Contact({ profile }: { profile: ProfilePublic }) {
   const links = profile.socialLinks.map((l) => ({ ...l, href: safeHref(l.url) })).filter((l) => l.href);
-  if (links.length === 0) return null;
   return (
     <section id="contact" className="section" aria-labelledby="contact-h">
       <h2 id="contact-h">Contact</h2>
-      <ul className="link-list">
-        {links.map((l) => (<li key={l.href}><a href={l.href!} rel="noopener noreferrer" target="_blank">{l.label}<span className="sr-only"> (opens in a new tab)</span></a></li>))}
-      </ul>
+      {links.length > 0 && (
+        <ul className="link-list">
+          {links.map((l) => (<li key={l.href}><a href={l.href!} rel="noopener noreferrer" target="_blank">{l.label}<span className="sr-only"> (opens in a new tab)</span></a></li>))}
+        </ul>
+      )}
+      <ContactForm />
     </section>
   );
 }
