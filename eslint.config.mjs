@@ -47,6 +47,7 @@ export default defineConfig([
       "src/lib/data/**/*.ts",
       "src/lib/rate-limit/**/*.ts",
       "src/lib/auth/**/*.ts",
+      "src/lib/cms/**/*.ts", // CMS validation reads the Zod schemas in db/schemas.ts
     ],
     rules: restrict(THREE, ADMIN_DATA),
   },

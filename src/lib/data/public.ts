@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { Db } from "mongodb";
+import { captureException } from "../monitoring.ts";
 import { getDb } from "../db/client.ts";
 import { collectionsFor, type Collections } from "../db/collections.ts";
 import {
@@ -31,6 +32,12 @@ import {
  * Every function takes an optional `db` for testing; production callers omit it.
  */
 
+// Public types for pages (type-only: no runtime export, so the public API surface is unchanged).
+export type {
+  AiExperimentListItem, AiExperimentPublic, AiNotePublic, ExperiencePublic, ProfilePublic,
+  ProjectListItem, ProjectPublic, SettingsPublic, SkillPublic,
+} from "../db/schemas.ts";
+
 export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 12;
 
@@ -49,6 +56,43 @@ async function cols(db?: Db): Promise<Collections> {
   return collectionsFor(db ?? (await getDb()));
 }
 
+/**
+ * One malformed stored record must not take the whole site down. Invalid
+ * records are dropped from the output and reported to monitoring (field paths
+ * only, never values). Output is always schema-valid public data.
+ */
+function parseOne<T>(schema: z.ZodType<T>, doc: unknown, area: string): T | null {
+  const r = schema.safeParse(doc);
+  if (r.success) return r.data;
+  captureException(new Error("invalid_public_record"), { area, paths: r.error.issues.map((i) => i.path.join(".")) });
+  return null;
+}
+function parseMany<T>(schema: z.ZodType<T>, docs: unknown[], area: string): T[] {
+  return docs.flatMap((d) => {
+    const v = parseOne(schema, d, area);
+    return v === null ? [] : [v];
+  });
+}
+
+const isHttpUrl = (v: unknown): boolean => {
+  if (typeof v !== "string") return false;
+  try {
+    const p = new URL(v).protocol;
+    return p === "https:" || p === "http:";
+  } catch {
+    return false;
+  }
+};
+/** Removes only the invalid URL fields (and bad social links) so the rest of the record still shows. */
+function dropBadUrls<T extends Record<string, unknown>>(doc: T, keys: string[]): T {
+  const out: Record<string, unknown> = { ...doc };
+  for (const k of keys) if (k in out && !isHttpUrl(out[k])) delete out[k];
+  if (Array.isArray(out.socialLinks)) {
+    out.socialLinks = out.socialLinks.filter((l) => typeof l === "object" && l !== null && isHttpUrl((l as { url?: unknown }).url));
+  }
+  return out as T;
+}
+
 const PUBLISHED = { status: "published" } as const;
 const SORT_ORDER = { order: 1, _id: 1 } as const;
 
@@ -58,7 +102,7 @@ export async function getPublishedProfile(db?: Db): Promise<ProfilePublic | null
     { _id: "profile", ...PUBLISHED },
     { projection: projectionOf(profilePublicShape) },
   );
-  return doc ? profilePublicSchema.parse(doc) : null;
+  return doc ? parseOne(profilePublicSchema, dropBadUrls(doc, []), "public-profile") : null;
 }
 
 /** Settings has no draft state; only the public shape is ever projected. */
@@ -67,7 +111,7 @@ export async function getPublicSettings(db?: Db): Promise<SettingsPublic | null>
     { _id: "settings" },
     { projection: projectionOf(settingsPublicShape) },
   );
-  return doc ? settingsPublicSchema.parse(doc) : null;
+  return doc ? parseOne(settingsPublicSchema, doc, "public-settings") : null;
 }
 
 // ---------- Projects ----------
@@ -84,7 +128,7 @@ export async function listPublishedProjects(
     .limit(pageSize + 1)
     .toArray();
   return {
-    items: z.array(projectListItemSchema).parse(docs.slice(0, pageSize)),
+    items: parseMany(projectListItemSchema, docs.slice(0, pageSize), "public-projects"),
     page,
     pageSize,
     hasMore: docs.length > pageSize,
@@ -97,7 +141,7 @@ export async function getPublishedProjectBySlug(slug: string, db?: Db): Promise<
     { slug, ...PUBLISHED },
     { projection: projectionOf(projectPublicShape) },
   );
-  return doc ? projectPublicSchema.parse(doc) : null;
+  return doc ? parseOne(projectPublicSchema, dropBadUrls(doc, ["liveUrl", "githubUrl"]), "public-project") : null;
 }
 
 export async function listPublishedProjectSlugs(db?: Db): Promise<string[]> {
@@ -116,7 +160,7 @@ export async function listPublishedSkills(db?: Db): Promise<SkillPublic[]> {
     .sort({ category: 1, ...SORT_ORDER })
     .limit(200)
     .toArray();
-  return z.array(skillPublicSchema).parse(docs);
+  return parseMany(skillPublicSchema, docs, "public-skills");
 }
 
 export async function listPublishedExperience(db?: Db): Promise<ExperiencePublic[]> {
@@ -125,7 +169,7 @@ export async function listPublishedExperience(db?: Db): Promise<ExperiencePublic
     .sort(SORT_ORDER)
     .limit(100)
     .toArray();
-  return z.array(experiencePublicSchema).parse(docs);
+  return parseMany(experiencePublicSchema, docs, "public-experience");
 }
 
 // ---------- AI Lab ----------
@@ -142,7 +186,7 @@ export async function listPublishedAiExperiments(
     .limit(pageSize + 1)
     .toArray();
   return {
-    items: z.array(aiExperimentListItemSchema).parse(docs.slice(0, pageSize)),
+    items: parseMany(aiExperimentListItemSchema, docs.slice(0, pageSize), "public-ai-lab"),
     page,
     pageSize,
     hasMore: docs.length > pageSize,
@@ -155,7 +199,7 @@ export async function getPublishedAiExperimentBySlug(slug: string, db?: Db): Pro
     { slug, ...PUBLISHED },
     { projection: projectionOf(aiExperimentPublicShape) },
   );
-  return doc ? aiExperimentPublicSchema.parse(doc) : null;
+  return doc ? parseOne(aiExperimentPublicSchema, dropBadUrls(doc, ["demoUrl", "repoUrl"]), "public-ai-experiment") : null;
 }
 
 export async function listPublishedAiExperimentSlugs(db?: Db): Promise<string[]> {
@@ -188,5 +232,5 @@ export async function listApprovedAiNotes(
     .find(filter, { projection: projectionOf(aiNotePublicShape) })
     .limit(limit)
     .toArray();
-  return z.array(aiNotePublicSchema).parse(docs);
+  return parseMany(aiNotePublicSchema, docs, "public-ai-notes");
 }

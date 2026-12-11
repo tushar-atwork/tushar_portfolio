@@ -15,10 +15,10 @@ export default function ErrorPage({
   }, [error]);
 
   return (
-    <div className="container" role="alert">
+    <main id="main" className="container" role="alert">
       <h1>Something went wrong</h1>
       <p className="muted">An unexpected error occurred. Please try again.</p>
       <button type="button" onClick={() => reset()}>Try again</button>
-    </div>
+    </main>
   );
 }

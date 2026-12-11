@@ -1,8 +1,46 @@
-export default function HomePage() {
+import { loadSiteData } from "@/lib/site/data";
+import { jsonLdString, safeHref } from "@/lib/site/safe-url";
+import { About, Contact, Experience, Hero, ProjectCard, Skills } from "./_components/sections";
+
+export const revalidate = 3600;
+
+export default async function HomePage() {
+  const { profile, projects, skills, experience, aiExperiments, cloudName, settings } = await loadSiteData();
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const jsonLd = profile && {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: profile.name,
+    jobTitle: profile.headline,
+    url: base,
+    ...(profile.location ? { homeLocation: { "@type": "Place", name: profile.location } } : {}),
+    sameAs: profile.socialLinks.map((l) => safeHref(l.url)).filter(Boolean),
+  };
+  const aiLabLabel = settings?.scene.nodes.find((n) => n.id === "ai-lab")?.label || "AI Lab";
+  const workLabel = settings?.scene.nodes.find((n) => n.id === "work")?.label || "Selected Work";
+
   return (
-    <div className="container">
-      <h1>Tushar</h1>
-      <p className="muted">Portfolio under construction.</p>
-    </div>
+    <>
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
+      <Hero profile={profile} cloudName={cloudName} hasWork={projects.length > 0} />
+      <div className="container-narrow">
+        {profile && (profile.bio || profile.location) && <About profile={profile} />}
+        {projects.length > 0 && (
+          <section id="work" className="section" aria-labelledby="work-h">
+            <h2 id="work-h">{workLabel}</h2>
+            <ul className="grid">{projects.map((p) => (<ProjectCard key={p.slug} p={p} cloudName={cloudName} />))}</ul>
+          </section>
+        )}
+        {skills.length > 0 && <Skills skills={skills} />}
+        {experience.length > 0 && <Experience items={experience} />}
+        {aiExperiments.length > 0 && (
+          <section id="ai-lab" className="section" aria-labelledby="ailab-h">
+            <h2 id="ailab-h">{aiLabLabel}</h2>
+            <ul className="grid">{aiExperiments.map((p) => (<ProjectCard key={p.slug} p={p} cloudName={cloudName} basePath="/ai-lab" />))}</ul>
+          </section>
+        )}
+        {profile && <Contact profile={profile} />}
+      </div>
+    </>
   );
 }

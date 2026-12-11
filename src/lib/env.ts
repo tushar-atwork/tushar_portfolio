@@ -32,6 +32,7 @@ export const serverEnvSchema = z.object({
     .string()
     .regex(/^[a-z0-9][a-z0-9-]{7,63}$/, "8-64 chars of a-z, 0-9 and '-'")
     .refine((v) => !RESERVED_ADMIN_SEGMENTS.has(v), "is a reserved path segment"),
+  ADMIN_USERNAME: z.string().regex(/^[A-Za-z0-9._-]{3,64}$/, "3-64 chars of letters, digits, . _ -"),
   ADMIN_PASSWORD_HASH: z.string().startsWith("$argon2id$", "must be an Argon2id hash"),
 
   // Later phases: optional until the feature that needs them is built.

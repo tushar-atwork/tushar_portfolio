@@ -20,7 +20,8 @@ export type Status = z.infer<typeof statusSchema>;
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "lowercase letters, digits and hyphens").max(80);
 const shortText = z.string().trim().min(1).max(200);
 const longText = z.string().trim().max(5000);
-const url = z.url().max(500);
+// http(s) only: z.url() alone accepts javascript:, data: and similar, which would be stored XSS in href attributes.
+const url = z.url({ protocol: /^https?$/ }).max(500);
 
 const imageSchema = z.object({
   publicId: z.string().min(1).max(300), // Cloudinary public ID, never a credential
@@ -231,7 +232,6 @@ export type AiNotePublic = z.infer<typeof aiNotePublicSchema>;
 // ---------- 8. AdminSession (private, TTL) ----------
 export const adminSessionDocSchema = z.object({
   jti: z.string().min(16).max(128),
-  csrfHash: z.string().length(64), // SHA-256 hex of the CSRF token
   userAgentHash: z.string().length(64).optional(),
   createdAt: z.date(),
   lastSeenAt: z.date(),

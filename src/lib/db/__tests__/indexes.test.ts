@@ -53,7 +53,7 @@ describe("collections and indexes", () => {
     const msg = { name: "n", email: "a@b.co", message: "m", status: "new" as const, confirmJti: "j".repeat(20), createdAt: new Date() };
     await c.contactMessages.insertOne({ ...msg });
     await expect(c.contactMessages.insertOne({ ...msg })).rejects.toMatchObject({ code: 11000 });
-    const s = { jti: "s".repeat(20), csrfHash: "0".repeat(64), createdAt: new Date(), lastSeenAt: new Date(), expiresAt: new Date() };
+    const s = { jti: "s".repeat(20), createdAt: new Date(), lastSeenAt: new Date(), expiresAt: new Date() };
     await c.adminSessions.insertOne({ ...s });
     await expect(c.adminSessions.insertOne({ ...s })).rejects.toMatchObject({ code: 11000 });
   });

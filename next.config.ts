@@ -3,13 +3,31 @@ import { securityHeaders } from "./src/lib/security-headers";
 
 const isDev = process.env.NODE_ENV !== "production";
 
+// The admin URL is configurable but Next.js cannot create filesystem routes from
+// an env var, so a stable internal route (/admin-console) is exposed through a
+// rewrite from the private ADMIN_PATH. Read at BUILD time: changing it needs a redeploy.
+const adminPath = process.env.ADMIN_PATH;
+const adminPathValid = !!adminPath && /^[a-z0-9][a-z0-9-]{7,63}$/.test(adminPath);
+if (!adminPathValid && (process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview")) {
+  throw new Error("ADMIN_PATH must be set (8-64 chars of a-z, 0-9, -) for Vercel builds; the admin area would be unreachable.");
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  images: { remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com", pathname: "/**" }] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(isDev) }];
   },
-  // Phase 3 adds the private ADMIN_PATH -> /admin-console rewrite here.
+  async rewrites() {
+    return {
+      beforeFiles: adminPathValid
+        ? [{ source: `/${adminPath}/:path*`, destination: "/admin-console/:path*" }]
+        : [],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
 };
 
 export default nextConfig;

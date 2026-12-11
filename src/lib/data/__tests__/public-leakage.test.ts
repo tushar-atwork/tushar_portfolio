@@ -79,7 +79,7 @@ beforeAll(async () => {
   ]);
 
   // Private collections: no public accessor may ever reach these.
-  await c.adminSessions.insertOne({ jti: `${SECRET}-jti-0000000`, csrfHash: "0".repeat(64), createdAt: now, lastSeenAt: now, expiresAt: new Date(Date.now() + 1e6) });
+  await c.adminSessions.insertOne({ jti: `${SECRET}-jti-0000000`, createdAt: now, lastSeenAt: now, expiresAt: new Date(Date.now() + 1e6) });
   await c.auditLogs.insertOne({ action: "create", entityType: "project", summary: `${SECRET} audit`, changedFields: [], createdAt: now });
   await c.contactMessages.insertOne({ name: SECRET, email: "private@example.com", message: `${SECRET} message`, status: "new", confirmJti: `${SECRET}-confirm-0000`, createdAt: now });
   await c.usageCounters.insertOne({ _id: `${SECRET}-counter`, count: 3, expireAt: new Date(Date.now() + 1e6) });

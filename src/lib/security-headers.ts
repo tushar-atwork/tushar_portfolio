@@ -16,7 +16,8 @@ export function buildCsp(isDev: boolean): string {
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", "https://res.cloudinary.com"],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", ...(isDev ? ["ws:", "http://localhost:*"] : [])],
+    // api.cloudinary.com: signed direct uploads from the admin UI (the API secret never reaches the browser).
+    "connect-src": ["'self'", "https://api.cloudinary.com", ...(isDev ? ["ws:", "http://localhost:*"] : [])],
     "media-src": ["'self'", "https://res.cloudinary.com"],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
