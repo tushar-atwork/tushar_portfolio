@@ -5,8 +5,8 @@ import { join } from "node:path";
 /**
  * Post-build bundle guard.
  *  1. Three.js / R3F may exist ONLY in lazy chunks. It must not appear in the
- *     initial scripts of ANY page (home, projects, AI Lab, and the /universe page
- *     itself, which loads the scene on demand after a device check).
+ *     initial scripts of ANY page (the home page loads the scene on demand, after
+ *     a device check).
  *  2. Measures the JS each public page actually loads (script tags in its prerendered
  *     HTML, so admin-only chunks do not count) against a per-page gzip budget.
  *  3. Budgets the lazy 3D chunk(s) separately (downloaded only when the 3D view starts).
@@ -17,7 +17,7 @@ const ROOT = ".next/static";
 const BUDGET_GZIP_KB = Number(process.env.BUNDLE_BUDGET_KB ?? 260); // all chunks, admin included
 const PAGE_BUDGET_GZIP_KB = Number(process.env.BUNDLE_PAGE_BUDGET_KB ?? 150); // per public page (modern browsers; the framework runtime alone is ~120 KB)
 const SCENE_BUDGET_GZIP_KB = Number(process.env.BUNDLE_SCENE_BUDGET_KB ?? 260); // lazy 3D code, loaded on demand
-const PUBLIC_PAGES = ["index.html", "projects.html", "ai-lab.html", "universe.html"];
+const PUBLIC_PAGES = ["index.html", "projects.html", "ai-lab.html"];
 const THREE_MARKERS = ["WebGLRenderer", "@react-three/fiber", "react-three-fiber"];
 
 function walk(dir) {

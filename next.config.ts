@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: { remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com", pathname: "/**" }] },
+  // The separate 3D universe page was folded into the home page.
+  async redirects() {
+    return [{ source: "/universe", destination: "/", permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(isDev) }];
   },

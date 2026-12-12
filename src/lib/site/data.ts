@@ -43,10 +43,10 @@ export const loadSiteData = cache(async (): Promise<SiteData> => {
   const labelFor = (id: NavItem["id"]) => settings?.scene.nodes.find((n) => n.id === id)?.label || DEFAULT_LABELS[id];
   const visible: Array<[NavItem["id"], boolean]> = [
     ["about", !!profile && (!!profile.bio || !!profile.location)],
-    ["work", projects.items.length > 0],
     ["skills", skills.length > 0],
     ["experience", experience.length > 0],
     ["ai-lab", aiExperiments.items.length > 0],
+    ["work", projects.items.length > 0],
     ["contact", !!profile],
   ];
   return {

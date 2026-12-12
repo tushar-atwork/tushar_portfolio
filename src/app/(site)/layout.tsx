@@ -1,13 +1,16 @@
-import { ThemeScript } from "@/components/theme-script";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ChatLauncher } from "@/components/chat/chat-launcher";
 import { chatAvailable } from "@/lib/chat/available";
 import { loadSiteData } from "@/lib/site/data";
+import { bodyFont, displayFont } from "@/lib/site/fonts";
 import { ogImageUrl } from "@/lib/site/seo";
 import { SiteHeader } from "./_components/site-header";
 
 // Static with on-demand revalidation (the CMS calls revalidatePath) plus an hourly safety net.
 export const revalidate = 3600;
+
+// The public site has one look: dark neon.
+export const viewport: Viewport = { colorScheme: "dark", themeColor: "#07041a" };
 
 export async function generateMetadata(): Promise<Metadata> {
   const { settings, profile, cloudName } = await loadSiteData();
@@ -24,17 +27,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const { profile, settings, nav } = await loadSiteData();
-  const defaultTheme = settings?.defaultTheme ?? "system";
+  const { profile, nav } = await loadSiteData();
   return (
-    <>
-      <ThemeScript fallback={defaultTheme} />
-      <SiteHeader name={profile?.name ?? "Tushar"} nav={nav} defaultTheme={defaultTheme} />
+    <div className={`neon ${displayFont.variable} ${bodyFont.variable}`}>
+      <SiteHeader name={profile?.name ?? "Tushar"} nav={nav} />
       <main id="main" tabIndex={-1}>{children}</main>
       <footer className="site-footer">
         <p>© {new Date().getFullYear()} {profile?.name ?? "Tushar"}</p>
       </footer>
-      {chatAvailable() && <ChatLauncher mode="site" />}
-    </>
+      {chatAvailable() && <ChatLauncher />}
+    </div>
   );
 }

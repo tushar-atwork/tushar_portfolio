@@ -56,8 +56,14 @@ test.describe("contact form", () => {
   test("a bot that fills the hidden field stores nothing", async ({ page }) => {
     await page.goto("/");
     const form = await fillContact(page, "Spam spam spam spam spam spam.");
-    await page.locator('input[name="website"]').evaluate((el: HTMLInputElement) => { el.value = "http://spam.example"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+    // React only sees a programmatic value that goes through the native setter.
+    await page.locator('input[name="website"]').evaluate((el: HTMLInputElement) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, "http://spam.example");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const answer = page.waitForResponse("**/api/contact/prepare");
     await form.getByRole("button", { name: "Review message" }).click();
+    expect((await answer).status()).toBe(422); // refused by the server's honeypot check
     await expect(page.getByRole("heading", { name: "Review your message" })).toHaveCount(0);
     expect(await messageCount()).toBe(1); // unchanged from the previous test
   });
@@ -73,7 +79,7 @@ test.describe("contact form", () => {
 });
 
 test.describe("assistant (replies mocked; the model itself is covered by unit tests)", () => {
-  test("2D site: opens, shows plain text, offers a 3D link, drafts but never sends, closes with Escape", async ({ page }) => {
+  test("2D site: opens, shows plain text, offers a section link, drafts but never sends, closes with Escape", async ({ page }) => {
     await mockChat(page, {
       reply: "He builds <img src=x onerror=window.__xss=1> web apps.",
       actions: [{ type: "focusNode", nodeId: "work" }],
@@ -91,7 +97,7 @@ test.describe("assistant (replies mocked; the model itself is covered by unit te
     // Reply is text, never HTML.
     expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
     expect(await dialog.locator("img").count()).toBe(0);
-    await expect(dialog.getByRole("link", { name: "Show this in the 3D universe" })).toHaveAttribute("href", "/universe#work");
+    await expect(dialog.getByRole("link", { name: "Show me that section" })).toHaveAttribute("href", "/#work");
     // The draft prefills the contact form; nothing is stored.
     await expect(dialog.getByLabel("Message")).toHaveValue(/discuss a project/);
     await expect(dialog.getByText(/Nothing has been sent/)).toBeVisible();
@@ -114,23 +120,15 @@ test.describe("assistant (replies mocked; the model itself is covered by unit te
     await expect(dialog.getByText(/reached the limit/)).toBeVisible();
   });
 
-  test("universe: a validated focusNode action moves the scene; a hostile one is ignored", async ({ page }) => {
-    await mockChat(page, { reply: "Opening his work.", actions: [{ type: "focusNode", nodeId: "work" }], draft: null });
-    await page.goto("/universe");
-    await expect(page.locator("canvas")).toBeVisible();
+  test("hostile actions from the server are ignored", async ({ page }) => {
+    await mockChat(page, { reply: "Trying something odd.", actions: [{ type: "focusNode", nodeId: "__proto__" }, { type: "focusNode", nodeId: "skills", extra: 1 }, { type: "openUrl", url: "https://evil.example" }], draft: null });
+    await page.goto("/");
     await page.getByRole("button", { name: "Ask about Tushar" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Your question").fill("show me his projects");
-    await dialog.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(page.locator("#panel-work")).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/chat-universe.png` });
-    await page.unroute("**/api/chat");
-    await mockChat(page, { reply: "Trying something odd.", actions: [{ type: "focusNode", nodeId: "__proto__" }, { type: "focusNode", nodeId: "skills", extra: 1 }, { type: "openUrl", url: "https://evil.example" }], draft: null });
-    await dialog.getByLabel("Your question").fill("again");
+    await dialog.getByLabel("Your question").fill("show me");
     await dialog.getByRole("button", { name: "Send", exact: true }).click();
     await expect(dialog.getByText("Trying something odd.")).toBeVisible();
-    await expect(page.locator("#panel-work")).toBeVisible(); // unchanged
-    await expect(page.locator("#panel-skills")).toBeHidden();
+    await expect(dialog.getByRole("link")).toHaveCount(0);
   });
 
   test("the chat API rejects cross-origin and malformed requests", async ({ request, page }) => {

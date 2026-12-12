@@ -1,3 +1,5 @@
+// next/font only works inside the Next compiler.
+vi.mock("@/lib/site/fonts", () => ({ displayFont: { variable: "font-display" }, bodyFont: { variable: "font-body" } }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -100,6 +102,18 @@ describe("public site", () => {
     expect(out).toContain('loading="lazy"');
   });
 
+  it("story: CMS text overrides the defaults, is escaped, and every project is in the HTML", async () => {
+    await collectionsFor(t.db).settings.updateOne({ _id: "settings" }, { $set: { story: {
+      siteTitle: "My <b>Day</b>", closingLine: "Bye now.", prepActivities: ["Mock interviews"], chapters: { break: { caption: "Sandwich time." } },
+    } } });
+    const out = await html(await HomePage());
+    for (const expected of ["My &lt;b&gt;Day&lt;/b&gt;", "Bye now.", "Mock interviews", "Sandwich time.", "Placement preparation", "Summary of live-one", "Fast", "Based in Earth"]) {
+      expect(out).toContain(expected);
+    }
+    expect(out).not.toContain("Coding practice");
+    for (const id of ["wake", "about", "skills", "experience", "break", "ai-lab", "prep", "work", "contact"]) expect(out).toContain(`href="#${id}"`);
+  });
+
   it("the hero image is eager and the JSON-LD cannot break out of its script tag", async () => {
     await collectionsFor(t.db).profile.updateOne({ _id: "profile" }, { $set: { name: "A</script><b>x" } });
     const out = await html(await HomePage());
@@ -110,7 +124,7 @@ describe("public site", () => {
     expect(JSON.parse(ld![1]!).name).toBe("A</script><b>x");
   });
 
-  it("layout: landmarks, nav built from published sections, theme default from settings", async () => {
+  it("layout: landmarks, nav built from published sections, one fixed look", async () => {
     const out = await html(await SiteLayout({ children: createElement("p", null, "child") }));
     expect(out).toContain("<header");
     expect(out.match(/<main/g)).toHaveLength(1);
@@ -118,7 +132,7 @@ describe("public site", () => {
     expect(out).toContain('aria-label="Primary"');
     expect(out).toContain('href="/#work"');
     expect(out).toContain("My Work");
-    expect(out).toContain('"dark"'); // default theme script
+    expect(out).toContain('class="neon ');
     const meta = await layoutMetadata();
     expect(meta.description).toBe("A test site.");
   });

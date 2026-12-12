@@ -307,6 +307,7 @@ export type AdminSettings = {
   scene: Record<string, unknown>;
   seo: Record<string, unknown>;
   chat: Record<string, unknown>;
+  story: Record<string, unknown>;
   updatedAt: string | null;
 };
 
@@ -318,6 +319,7 @@ export async function getSettings(): Promise<AdminSettings | null> {
     scene: doc.scene as unknown as Record<string, unknown>,
     seo: doc.seo as unknown as Record<string, unknown>,
     chat: doc.chat as unknown as Record<string, unknown>,
+    story: (doc.story ?? {}) as Record<string, unknown>,
     updatedAt: iso(doc.updatedAt),
   };
 }
