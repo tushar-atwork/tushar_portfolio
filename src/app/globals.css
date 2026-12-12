@@ -242,3 +242,68 @@ html:not([data-fx="on"]) .marquee-track { animation-play-state: paused; }
   100% { opacity: 1; translate: 0 0; text-shadow: 0 0 40px color-mix(in srgb, var(--violet) 65%, transparent); }
 }
 @media print { .fx-layer, .fx-toggle { display: none; } }
+
+/* ---------- story: one day, chapter by chapter ---------- */
+/* Without the 3D scene this is an ordinary readable page. */
+.chapter { max-width: 76rem; margin: 0 auto; padding: 4rem 1.25rem 1rem; }
+.chapter-inner { max-width: 48rem; }
+.chapter.hero { padding-top: 3rem; }
+.chapter.hero h1 { font-size: clamp(2.4rem, 6vw, 4.6rem); animation: none; }
+.chapter h2 { font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.1; margin: 0 0 1rem; }
+.kicker { margin: 0 0 .5rem; color: var(--accent); font-size: .9rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.caption { margin: 0 0 1rem; color: var(--muted); }
+.compact-cards { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.compact-cards .card-body { padding: .9rem 1rem; }
+.compact-cards .card-body p { margin-bottom: .25rem; }
+.compact-cards .card-body h3 { font-size: 1.05rem; margin-bottom: .25rem; }
+.activities { padding-left: 1.1rem; font-size: 1.15rem; }
+.closing { margin: 3rem 0 0; font-family: var(--font-display), sans-serif; font-size: 1.15rem; line-height: 1.6; }
+
+.laptop { border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); overflow: hidden; }
+.laptop-tabs { display: flex; flex-wrap: wrap; gap: .25rem; padding: .5rem; border-bottom: 1px solid var(--border); }
+.laptop-tabs button { font-size: .8rem; min-height: 2.25rem; border-color: var(--border); }
+.laptop-tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.laptop-screen { padding: .25rem 1.1rem 1rem; }
+.laptop-screen + .laptop-screen { border-top: 1px solid var(--border); }
+.laptop-screen h3 { margin: .75rem 0 .5rem; font-size: 1.15rem; line-height: 1.35; }
+.laptop-screen ul:not(.chips) { padding-left: 1.1rem; }
+.laptop-links { display: flex; gap: 1.25rem; margin: .75rem 0 0; }
+
+.time-rail { position: fixed; right: .75rem; top: 50%; translate: 0 -50%; z-index: 45; }
+.time-rail ol { list-style: none; margin: 0; padding: .35rem; display: grid; gap: .1rem; border-radius: .6rem; background: rgb(7 4 26 / .85); }
+.time-rail a { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; min-height: 2rem; padding: 0 .5rem; border-radius: .35rem; color: var(--muted); text-decoration: none; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.time-rail a[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.time-rail .rail-label { position: absolute; right: calc(100% + .5rem); white-space: nowrap; padding: .25rem .6rem; border-radius: .35rem; background: rgb(7 4 26 / .92); color: var(--fg); opacity: 0; pointer-events: none; }
+.time-rail a:hover .rail-label, .time-rail a:focus-visible .rail-label { opacity: 1; }
+
+/* With the 3D scene: tall chapters drive the story, and text sits beside the action. */
+html[data-story] { scroll-behavior: auto; }
+html[data-fx="on"] .chapter { min-height: var(--chapter-h); padding-top: 1.5rem; }
+html[data-fx="on"] .chapter-inner { max-width: 29rem; }
+html[data-fx="on"] .chapter-inner[data-stick] { position: sticky; top: calc(var(--header-h, 4rem) + 1.5rem); }
+html[data-fx="on"] .chapter .skill-groups { grid-template-columns: 1fr 1fr; gap: .75rem 1rem; }
+html[data-fx="on"] .fx-layer::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(7 4 26 / .94) 0, rgb(7 4 26 / .86) 36%, rgb(7 4 26 / 0) 54%); }
+@media (min-width: 1500px) { html[data-fx="on"] .chapter { padding-left: 4rem; max-width: none; } }
+@media (min-width: 721px) { html[data-fx="on"] .laptop-screen { max-height: max(12rem, calc(100svh - var(--header-h, 4rem) - 19rem)); overflow-y: auto; } }
+
+@media (max-width: 720px) {
+  .site-header nav ul { gap: 0 .9rem; }
+  .site-header nav a { display: inline-block; font-size: .85rem; white-space: nowrap; }
+  .time-rail { right: 0; left: 0; top: auto; bottom: 0; translate: none; }
+  .time-rail ol { display: flex; border-radius: 0; padding: .25rem .15rem; gap: 0; }
+  .time-rail li { flex: 1 1 0; min-width: 0; }
+  .time-rail a { min-height: 2.75rem; justify-content: center; padding: 0; font-size: .7rem; }
+  .time-rail .rail-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); right: auto; padding: 0; }
+  .chat-launcher-floating { bottom: 3.75rem; }
+  .fx-toggle { bottom: 3.75rem; }
+  html[data-fx="on"] .fx-toggle { bottom: auto; top: calc(var(--header-h, 6rem) + .4rem); right: .4rem; }
+  .site-footer { padding-bottom: 8rem; }
+  html { scroll-padding-bottom: 7rem; }
+  html[data-fx="on"] { scroll-padding-top: calc(var(--header-h, 6rem) + 40svh); }
+  html[data-fx="on"] .fx-layer { inset: var(--header-h, 6rem) 0 auto 0; height: 40svh; z-index: 30; border-bottom: 1px solid var(--border); }
+  html[data-fx="on"] .fx-layer::after { content: none; }
+  html[data-fx="on"] #wake { padding-top: calc(40svh + 1.5rem); }
+  html[data-fx="on"] .chapter-inner[data-stick] { top: calc(var(--header-h, 6rem) + 40svh + 1rem); }
+  .chapter.hero .avatar { width: 4rem; height: 4rem; }
+}
+@media print { .time-rail { display: none; } }

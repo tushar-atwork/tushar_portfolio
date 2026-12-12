@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CHAPTER_IDS, type ChapterId } from "../story/config.ts";
 
 /**
  * Single source of truth for all 11 collections.
@@ -167,7 +168,22 @@ export const sceneNodeSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   enabled: z.boolean().default(true),
 });
+/** Optional overrides for the home page story text. Anything left out uses the built-in default. */
+const storyChapterSchema = z.strictObject({
+  title: z.string().trim().max(80).optional(),
+  caption: z.string().trim().max(300).optional(),
+});
+export const storySchema = z.strictObject({
+  siteTitle: z.string().trim().max(120).optional(),
+  closingLine: z.string().trim().max(300).optional(),
+  prepActivities: z.array(z.string().trim().min(1).max(120)).max(8).optional(),
+  chapters: z
+    .strictObject(Object.fromEntries(CHAPTER_IDS.map((id) => [id, storyChapterSchema.optional()])) as Record<ChapterId, z.ZodOptional<typeof storyChapterSchema>>)
+    .optional(),
+});
+
 export const settingsPublicShape = {
+  story: storySchema.optional(),
   defaultTheme: z.enum(["system", "light", "dark"]).default("system"),
   scene: z.object({
     nodes: z.array(sceneNodeSchema).min(1).max(12),
@@ -181,7 +197,8 @@ export const settingsPublicShape = {
     ogImagePublicId: z.string().max(300).optional(),
   }),
 };
-export const settingsPublicSchema = z.object(settingsPublicShape);
+// A malformed stored story falls back to the defaults instead of discarding the rest of the settings.
+export const settingsPublicSchema = z.object({ ...settingsPublicShape, story: storySchema.optional().catch(undefined) });
 export const settingsDocSchema = z.object({
   ...settingsPublicShape,
   // PRIVATE: abuse and cost controls

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CHAPTER_IDS, CHAPTERS, DEFAULT_CLOSING_LINE, DEFAULT_PREP_ACTIVITIES, DEFAULT_SITE_TITLE, type StoryText } from "@/lib/story/config";
 
 type Node = { id: string; label: string; position: [number, number, number]; color?: string; enabled: boolean };
 type Settings = {
@@ -12,7 +13,25 @@ type Settings = {
     enabled: boolean; maxInputChars: number; maxOutputTokens: number; historyLimit: number;
     perIpPerHour: number; dailyRequestBudget: number; dailyTokenBudget: number;
   };
+  story: StoryText;
 };
+
+/** Blank inputs are left out, so the built-in defaults apply to them. */
+function cleanStory(story: StoryText): StoryText {
+  const text = (v: string | undefined) => v?.trim() || undefined;
+  const chapters = Object.fromEntries(
+    Object.entries(story.chapters ?? {})
+      .map(([id, c]) => [id, { title: text(c?.title), caption: text(c?.caption) }] as const)
+      .filter(([, c]) => c.title || c.caption),
+  );
+  const prep = (story.prepActivities ?? []).map((a) => a.trim()).filter(Boolean);
+  return {
+    siteTitle: text(story.siteTitle),
+    closingLine: text(story.closingLine),
+    prepActivities: prep.length ? prep : undefined,
+    chapters,
+  };
+}
 
 const CHAT_FIELDS: Array<[keyof Settings["chat"], string]> = [
   ["maxInputChars", "Max input characters"], ["maxOutputTokens", "Max output tokens"], ["historyLimit", "History messages kept"],
@@ -30,6 +49,10 @@ export function SettingsForm({ initial, csrfToken }: { initial: Settings; csrfTo
   const setNode = (i: number, patch: Partial<Node>) =>
     setS((x) => ({ ...x, scene: { ...x.scene, nodes: x.scene.nodes.map((n, k) => (k === i ? { ...n, ...patch } : n)) } }));
 
+  const setStory = (patch: Partial<StoryText>) => setS((x) => ({ ...x, story: { ...x.story, ...patch } }));
+  const setChapter = (id: (typeof CHAPTER_IDS)[number], patch: { title?: string; caption?: string }) =>
+    setS((x) => ({ ...x, story: { ...x.story, chapters: { ...x.story.chapters, [id]: { ...x.story.chapters?.[id], ...patch } } } }));
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -40,7 +63,7 @@ export function SettingsForm({ initial, csrfToken }: { initial: Settings; csrfTo
         method: "PUT",
         headers: { "x-csrf-token": csrfToken, "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ defaultTheme: s.defaultTheme, scene: s.scene, seo: s.seo, chat: s.chat }),
+        body: JSON.stringify({ defaultTheme: s.defaultTheme, scene: s.scene, seo: s.seo, chat: s.chat, story: cleanStory(s.story) }),
       });
       const data = (await res.json().catch(() => ({}))) as { message?: string; issues?: Array<{ path: string; message: string }> };
       if (res.ok) {
@@ -102,6 +125,24 @@ export function SettingsForm({ initial, csrfToken }: { initial: Settings; csrfTo
             ))}
           </tbody>
         </table>
+      </fieldset>
+
+      <fieldset>
+        <legend>Home page story (leave a box empty to use the text shown inside it)</legend>
+        <label htmlFor="storyTitle">Story title</label>
+        <input id="storyTitle" maxLength={120} placeholder={DEFAULT_SITE_TITLE} value={s.story.siteTitle ?? ""} onChange={(e) => setStory({ siteTitle: e.target.value })} />
+        {CHAPTER_IDS.map((id) => (
+          <div className="field" key={id}>
+            <label htmlFor={`story-${id}-title`}>{CHAPTERS[id].time} chapter title</label>
+            <input id={`story-${id}-title`} maxLength={80} placeholder={CHAPTERS[id].title} value={s.story.chapters?.[id]?.title ?? ""} onChange={(e) => setChapter(id, { title: e.target.value })} />
+            <label htmlFor={`story-${id}-caption`}>{CHAPTERS[id].time} caption</label>
+            <input id={`story-${id}-caption`} maxLength={300} placeholder={CHAPTERS[id].caption} value={s.story.chapters?.[id]?.caption ?? ""} onChange={(e) => setChapter(id, { caption: e.target.value })} />
+          </div>
+        ))}
+        <label htmlFor="storyPrep">Placement preparation activities (one per line, up to 8)</label>
+        <textarea id="storyPrep" rows={4} placeholder={DEFAULT_PREP_ACTIVITIES.join("\n")} value={(s.story.prepActivities ?? []).join("\n")} onChange={(e) => setStory({ prepActivities: e.target.value.split("\n") })} />
+        <label htmlFor="storyClosing">Closing line</label>
+        <textarea id="storyClosing" rows={2} maxLength={300} placeholder={DEFAULT_CLOSING_LINE} value={s.story.closingLine ?? ""} onChange={(e) => setStory({ closingLine: e.target.value })} />
       </fieldset>
 
       <fieldset>
