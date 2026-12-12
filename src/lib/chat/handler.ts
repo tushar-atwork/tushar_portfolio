@@ -5,7 +5,7 @@ import { isSameOrigin } from "../auth/request-guards.ts";
 import { getChatSettings, type ChatSettings } from "../data/chat-settings.ts";
 import { parseEnvSubset } from "../env.ts";
 import { captureException } from "../monitoring.ts";
-import { checkIpRateLimit, consumeDailyBudget, rateLimitResponse, type LimiterDeps } from "../rate-limit/limiter.ts";
+import { RATE_POLICIES, checkIpRateLimit, consumeDailyBudget, rateLimitResponse, type LimiterDeps } from "../rate-limit/limiter.ts";
 import { buildKnowledge, searchNotes } from "./knowledge.ts";
 import { buildSystemPrompt } from "./prompt.ts";
 import { chatRequestSchema, type ChatReply } from "./schema.ts";
@@ -61,6 +61,11 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     return json({ error: "temporarily_unavailable", message: "The assistant is not available right now." }, 503);
   }
   if (!settings.enabled) return json({ error: "chat_disabled", message: "The assistant is not available right now." }, 503);
+
+  if (settings.perIpPerHour < RATE_POLICIES.aiChatIp.limit) {
+    const tighter = await checkIpRateLimit("aiChatIpConfigured", request.headers, { ...deps.limiter, maxLimit: settings.perIpPerHour });
+    if (!tighter.ok) return rateLimitResponse(tighter);
+  }
 
   // Trim history to the configured window; the newest message must be the visitor's.
   const messages = parsed.data.messages.slice(-settings.historyLimit);

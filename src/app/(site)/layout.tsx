@@ -1,3 +1,4 @@
+import { ThemeScript } from "@/components/theme-script";
 import type { Metadata } from "next";
 import { ChatLauncher } from "@/components/chat/chat-launcher";
 import { chatAvailable } from "@/lib/chat/available";
@@ -25,11 +26,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const { profile, settings, nav } = await loadSiteData();
   const defaultTheme = settings?.defaultTheme ?? "system";
-  // Applies a stored choice (or the site default) before first paint to avoid a flash.
-  const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark"&&t!=="system")t=${JSON.stringify(defaultTheme)};if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
   return (
     <>
-      <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      <ThemeScript fallback={defaultTheme} />
       <SiteHeader name={profile?.name ?? "Tushar"} nav={nav} defaultTheme={defaultTheme} />
       <main id="main" tabIndex={-1}>{children}</main>
       <footer className="site-footer">

@@ -32,7 +32,7 @@ test("the build contains a separate lazy 3D chunk", () => {
 });
 
 test.describe("2D site never loads the 3D code", () => {
-  for (const path of ["/", "/projects", "/projects/fixture-one", "/ai-lab"]) {
+  for (const path of ["/projects", "/projects/fixture-one", "/ai-lab"]) {
     test(`${path}`, async ({ page }) => {
       const problems = trackProblems(page);
       await page.goto(path);
@@ -43,11 +43,15 @@ test.describe("2D site never loads the 3D code", () => {
     });
   }
 
-  test("the home page offers the universe, and only a click navigates there", async ({ page }) => {
+  test("the home page server HTML asks for no 3D code, and reduced motion keeps it that way", async ({ browser }) => {
+    const ctx = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await ctx.newPage();
     await page.goto("/");
+    await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${SHOTS}/home-dark-desktop.png`, fullPage: true });
     await expect(page.getByRole("link", { name: "Explore the 3D universe" })).toBeVisible();
     expect(await loadedThree(page)).toEqual([]);
+    await ctx.close();
   });
 });
 

@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 // Each route group renders its own <main id="main"> (exactly one per page).
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
         <a className="skip-link" href="#main">Skip to content</a>
         {children}

@@ -28,7 +28,8 @@ export default function UniverseCanvas({ config, lowPower, onContextLost }: { co
       dpr={lowPower ? 1 : [1, 1.5]}
       gl={{ antialias: !lowPower, powerPreference: "high-performance", alpha: false }}
       onCreated={({ gl }) => {
-        gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); onContextLost(); });
+        // R3F drops the context on purpose after unmounting; only a canvas still on the page has really failed.
+        gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (gl.domElement.isConnected) onContextLost(); });
       }}
       onPointerMissed={() => focusNode(null)}
     >

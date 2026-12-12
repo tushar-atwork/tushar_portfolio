@@ -1,4 +1,6 @@
+import { SiteEffects } from "@/components/effects/site-effects";
 import { loadSiteData } from "@/lib/site/data";
+import { initials } from "@/lib/universe/field-shapes";
 import { jsonLdString, safeHref } from "@/lib/site/safe-url";
 import { About, Contact, Experience, Hero, ProjectCard, Skills } from "./_components/sections";
 
@@ -22,6 +24,7 @@ export default async function HomePage() {
   return (
     <>
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
+      <SiteEffects monogram={initials(profile?.name ?? "Tushar")} />
       <Hero profile={profile} cloudName={cloudName} hasWork={projects.length > 0} hasUniverse={nav.length > 0} />
       <div className="container-narrow">
         {profile && (profile.bio || profile.location) && <About profile={profile} />}

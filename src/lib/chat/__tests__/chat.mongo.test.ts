@@ -152,6 +152,18 @@ describe("chat: gates (the model is never called when a gate closes)", () => {
     expect(m.doGenerateCalls).toHaveLength(20);
   });
 
+  it("the admin setting can tighten the per-IP limit, but never raise it", async () => {
+    const m = scripted([{ text: "ok" }]);
+    const headers = { "x-vercel-forwarded-for": "198.51.100.88" };
+    const two = { ...SETTINGS, perIpPerHour: 2 };
+    for (let i = 0; i < 2; i += 1) expect((await handleChat(post(ask(), headers), base({ model: m, settings: two }))).status).toBe(200);
+    expect((await handleChat(post(ask(), headers), base({ model: m, settings: two }))).status).toBe(429);
+    const lots = { ...SETTINGS, perIpPerHour: 1000 };
+    const other = { "x-vercel-forwarded-for": "198.51.100.89" };
+    for (let i = 0; i < 20; i += 1) await handleChat(post(ask(), other), base({ model: m, settings: lots }));
+    expect((await handleChat(post(ask(), other), base({ model: m, settings: lots }))).status).toBe(429);
+  });
+
   it("daily request budget and daily token budget stop calls before the model", async () => {
     const now = Date.UTC(2031, 5, 1, 12);
     const limiter = { store, secret: SECRET, now };

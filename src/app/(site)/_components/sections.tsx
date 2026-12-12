@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ContactForm } from "@/components/contact-form";
 import type { AiExperimentListItem, ExperiencePublic, ProfilePublic, ProjectListItem, SkillPublic } from "@/lib/data/public";
+import { RESUME_PATH } from "@/lib/site/resume";
 import { formatRange } from "@/lib/site/format";
 import { safeHref } from "@/lib/site/safe-url";
 import { CloudImage } from "./cloud-image";
@@ -35,10 +36,11 @@ export function Hero({ profile, cloudName, hasWork, hasUniverse = false }: { pro
             <>
               <p className="hero-headline">{profile.headline}</p>
               {profile.identity && <p className="muted">{profile.identity}</p>}
-              {(hasWork || hasUniverse) && (
+              {(hasWork || hasUniverse || RESUME_PATH) && (
                 <p className="hero-actions">
                   {hasWork && <a className="button" href="#work">View selected work</a>}
                   {hasUniverse && <Link className="button button-secondary" href="/universe">Explore the 3D universe</Link>}
+                  {RESUME_PATH && <a className="button button-secondary" href={RESUME_PATH} download="Tushar-Kumar-Resume.pdf">Download resume</a>}
                 </p>
               )}
             </>
@@ -60,6 +62,7 @@ export function About({ profile }: { profile: ProfilePublic }) {
       <h2 id="about-h">About</h2>
       {profile.bio && <p className="prose">{profile.bio}</p>}
       {profile.location && <p className="muted">Based in {profile.location}</p>}
+      {RESUME_PATH && <p><a href={RESUME_PATH} download="Tushar-Kumar-Resume.pdf">Download resume (PDF)</a></p>}
     </section>
   );
 }

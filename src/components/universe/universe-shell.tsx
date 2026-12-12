@@ -161,7 +161,7 @@ export function UniverseShell({ name, headline, nodes, panels, config, defaultTh
           <div className="universe-hero">
             <h1>{name}</h1>
             <p className="universe-headline">{headline}</p>
-            {is3d && <p className="muted">Select a node, or use the section buttons below. Press Escape to return.</p>}
+            {is3d && <p className="muted">Drag to look around. Select a node or a button below; Escape returns.</p>}
           </div>
         )}
 

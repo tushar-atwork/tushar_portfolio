@@ -28,6 +28,8 @@ export const RATE_POLICIES = {
   adminLoginAccount: { limit: 10, windowSec: 900 },
   // Visitor chat (global daily budget is a separate counter, see consumeBudget).
   aiChatIp: { limit: 20, windowSec: 3600 },
+  // Extra, admin-configured chat cap. Only ever stricter than aiChatIp (see maxLimit).
+  aiChatIpConfigured: { limit: 20, windowSec: 3600 },
   // Contact form.
   contactIp: { limit: 5, windowSec: 3600 },
   contactPrepareIp: { limit: 20, windowSec: 3600 },
@@ -51,6 +53,8 @@ export type LimiterDeps = {
   now?: number;
   /** Override the identifier-hashing secret (tests). */
   secret?: string;
+  /** Lower the policy limit (admin settings). A higher value is ignored. */
+  maxLimit?: number;
 };
 
 /** Identifiers are HMAC-hashed so raw IPs/emails never reach the database. */
@@ -98,7 +102,7 @@ export async function checkRateLimit(
     const { allowed } = await store.incrementIfWithinLimit({
       key,
       amount: 1,
-      limit: policy.limit,
+      limit: Math.min(policy.limit, deps.maxLimit ?? policy.limit),
       // Keep the document slightly past the window so TTL sweep lag never matters:
       // correctness comes from the window index in the key, not from deletion.
       expireAt: new Date(endMs + 60_000),

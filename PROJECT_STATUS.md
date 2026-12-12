@@ -15,7 +15,7 @@ Architecture: v4 (Next.js 16 on Vercel, MongoDB Atlas native driver + Zod, Cloud
 | 7 | 3D Digital Universe | **Implemented locally; you approved it in chat (2026-12-11)**. Vercel gates and real-device checks still open |
 | 8 | AI chatbot | **Implemented locally, awaiting approval** (Phase 7 approval was given in chat; real Gemini calls NOT yet exercised: no API key available) |
 | 9 | Contact flow | **Implemented locally, awaiting approval** (started together with Phase 8 on your instruction) |
-| 10 | Hardening and launch | Not started |
+| 10 | Hardening and launch | **Local items done; deployment items outstanding (need Vercel access)** |
 
 ## Current gate status (2026-12-11)
 
@@ -31,6 +31,18 @@ Architecture: v4 (Next.js 16 on Vercel, MongoDB Atlas native driver + Zod, Cloud
 | Diagnostic route `/api/diag/client-ip` | **Kept on purpose** until IP verification passes; protected by `DIAG_TOKEN` |
 | Temporary credentials (`admin` / dev password) | **Local development only.** Must never be deployed to a publicly reachable Preview or Production. Final values to be supplied by the user |
 | Security controls (IP validation, rate limiting, CSRF, Origin, sessions) | Unchanged; none weakened or bypassed |
+
+## Phase 10 (local items) and fixes (2026-12-12)
+
+**URGENT: a real MongoDB Atlas username and password were committed in `.env.example` (commit 9519a1c) and pushed to a public GitHub repository.** The file is cleaned in the working copy (not yet committed). Cleaning the file does not remove it from git history: **change that database user's password (or delete the user) in Atlas now**, then check the cluster's access list and data. Also replace the `DIAG_TOKEN` and the plaintext admin password that were in the same file, wherever they are used. Also rotate the Cloudinary API secret pasted in chat.
+
+- **Error fixed:** the dev 500 (`ECONNREFUSED 127.0.0.1:27018`) was the local database not running. Run `npm run dev:db` in its own terminal before `npm run dev`.
+- **Dev warnings fixed:** React "script tag" warning (new `ThemeScript`, per the Next.js guide) and the smooth-scroll notice. Remaining `THREE.Clock` deprecation comes from React Three Fiber, not this code.
+- **Chat limit:** `settings.chat.perIpPerHour` now works; it can only tighten the built-in 20/hour, never raise it.
+- **CSP reassessed:** kept as is. `script-src 'unsafe-inline'` is needed for Next.js inline scripts on statically rendered pages; a nonce would force every page to render per request. The other directives stay locked down (no objects, no framing, same-origin connections plus the Cloudinary upload API). Residual risk is limited because stored and AI text is only rendered as escaped text.
+- **Backups:** see `BACKUPS.md`. No restore has been tested yet.
+- **Checks:** tsc, ESLint, build, Vitest 34 files / 298 tests, Playwright 33/33; pages 141.5 KB, `/universe` 144.0 KB, lazy 3D 238.2 KB (all within budget).
+- **Still needs you:** Vercel environment variables and deployment; client-IP, admin-flow and public-site verification there (then remove the diagnostic route); a live Gemini test; real-device 3D check; a restore test.
 
 ## Phases 8 and 9: AI assistant and contact flow (2026-12-11)
 
@@ -334,3 +346,13 @@ Run everything with `npm run verify`.
 - Create a MongoDB Atlas cluster (a separate dev database is recommended) and obtain `MONGODB_URI`.
 - Generate `SESSION_SECRET` and `IP_HASH_SECRET` (32+ chars each) and choose an `ADMIN_PATH`.
 - Cloudinary and Gemini credentials are only needed from Phases 5 and 8.
+
+## Interactive 3D upgrade (requested after Phase 10 local items)
+
+- Home page: a particle field (custom shader) that changes shape per section, avoids the pointer, ripples on click and spins when dragged; 3D tilt on project cards; an on/off button remembered in the browser.
+- **Changed rule:** the home page now loads Three.js, but only lazily after the page is idle. It does not start with no WebGL, and waits for the visitor with reduced motion, data saver or a low-end device. `/projects` and `/ai-lab` still load no 3D.
+- Universe: drag to look around (double-click resets), orbit rings, pulses along the links.
+- Fixed: unmounting a canvas was reported as a lost graphics context.
+- Agent skills `three-best-practices` and `r3f-best-practices` (emalorenzo/three-agent-skills) are installed in `.claude/skills/`.
+- Not checked: frame rate on real phones and integrated GPUs (tests use desktop Chrome).
+

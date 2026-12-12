@@ -1,7 +1,7 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import { useUniverseStore } from "@/lib/universe/store";
 
@@ -17,6 +17,34 @@ export function CameraRig({ distance, fov }: { distance: number; fov: number }) 
   const look = useMemo(() => new Vector3(0, 0, 0), []);
   const goal = useMemo(() => new Vector3(0, 0, distance), [distance]);
   const goalLook = useMemo(() => new Vector3(), []);
+  const canvas = useThree((s) => s.gl.domElement);
+  // How far the visitor has dragged the overview around (radians).
+  const orbit = useRef({ yaw: 0, pitch: 0, from: null as null | { x: number; y: number } });
+
+  useEffect(() => {
+    const o = orbit.current;
+    const down = (e: PointerEvent) => { if (e.button === 0) o.from = { x: e.clientX, y: e.clientY }; };
+    const move = (e: PointerEvent) => {
+      if (!o.from) return;
+      o.yaw = MathUtils.clamp(o.yaw - (e.clientX - o.from.x) * 0.005, -1, 1);
+      o.pitch = MathUtils.clamp(o.pitch + (e.clientY - o.from.y) * 0.004, -0.6, 0.6);
+      o.from = { x: e.clientX, y: e.clientY };
+    };
+    const up = () => { o.from = null; };
+    const reset = () => { o.yaw = 0; o.pitch = 0; };
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("dblclick", reset);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("dblclick", reset);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [canvas]);
 
   useFrame((state, delta) => {
     const camera = state.camera as PerspectiveCamera;
@@ -32,6 +60,8 @@ export function CameraRig({ distance, fov }: { distance: number; fov: number }) 
 
     const node = nodes.find((n) => n.id === active);
     if (node) {
+      orbit.current.yaw = 0;
+      orbit.current.pitch = 0;
       const [x, y, z] = node.position;
       // Keep the node visible beside the content panel: left of centre on wide screens, above centre on narrow ones.
       goalLook.set(x + (narrow ? 0 : 2.2), y + (narrow ? -1.8 : 0), z);
@@ -50,10 +80,11 @@ export function CameraRig({ distance, fov }: { distance: number; fov: number }) 
       const back = Math.max(distance, needed);
       const drift = reducedMotion ? 0 : 1;
       goalLook.set(cx, cy - 0.5, 0);
+      const { yaw, pitch } = orbit.current;
       goal.set(
-        cx + drift * (Math.sin(t * 0.1) * 1.2 + state.pointer.x * 0.8),
-        cy - 0.5 + drift * (Math.sin(t * 0.07) * 0.6 + state.pointer.y * 0.5),
-        back,
+        cx + back * Math.sin(yaw) * Math.cos(pitch) + drift * (Math.sin(t * 0.1) * 1.2 + state.pointer.x * 0.8),
+        cy - 0.5 + back * Math.sin(pitch) + drift * (Math.sin(t * 0.07) * 0.6 + state.pointer.y * 0.5),
+        back * Math.cos(yaw) * Math.cos(pitch),
       );
     }
 
