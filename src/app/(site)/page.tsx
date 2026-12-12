@@ -2,12 +2,12 @@ import { SiteEffects } from "@/components/effects/site-effects";
 import { loadSiteData } from "@/lib/site/data";
 import { initials } from "@/lib/universe/field-shapes";
 import { jsonLdString, safeHref } from "@/lib/site/safe-url";
-import { About, Contact, Experience, Hero, ProjectCard, Skills } from "./_components/sections";
+import { About, Contact, Experience, Hero, Marquee, ProjectCard, Skills } from "./_components/sections";
 
 export const revalidate = 3600;
 
 export default async function HomePage() {
-  const { profile, projects, skills, experience, aiExperiments, cloudName, settings, nav } = await loadSiteData();
+  const { profile, projects, skills, experience, aiExperiments, cloudName, settings } = await loadSiteData();
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const jsonLd = profile && {
     "@context": "https://schema.org",
@@ -25,13 +25,14 @@ export default async function HomePage() {
     <>
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <SiteEffects monogram={initials(profile?.name ?? "Tushar")} />
-      <Hero profile={profile} cloudName={cloudName} hasWork={projects.length > 0} hasUniverse={nav.length > 0} />
+      <Hero profile={profile} cloudName={cloudName} hasWork={projects.length > 0} />
+      <Marquee names={[...new Set(skills.map((s) => s.name))]} />
       <div className="container-narrow">
         {profile && (profile.bio || profile.location) && <About profile={profile} />}
         {projects.length > 0 && (
           <section id="work" className="section" aria-labelledby="work-h">
             <h2 id="work-h">{workLabel}</h2>
-            <ul className="grid">{projects.map((p) => (<ProjectCard key={p.slug} p={p} cloudName={cloudName} />))}</ul>
+            <ul className="deck">{projects.map((p, i) => (<ProjectCard key={p.slug} p={p} cloudName={cloudName} stack={i} />))}</ul>
           </section>
         )}
         {skills.length > 0 && <Skills skills={skills} />}

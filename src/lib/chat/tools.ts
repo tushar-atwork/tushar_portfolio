@@ -19,7 +19,7 @@ export type NoteSearch = (query: string) => Promise<Array<{ title: string; conte
 export function createChatTools(collector: ChatCollector, searchNotes: NoteSearch) {
   return {
     focusNode: tool({
-      description: "Move the 3D universe camera to a section of the portfolio, or back to the overview (null).",
+      description: "Offer the visitor a link to a section of the portfolio page (null for none).",
       inputSchema: z.object({ nodeId: z.enum(NODE_IDS).nullable() }),
       execute: async ({ nodeId }) => {
         const action = parseFocusAction({ type: "focusNode", nodeId });

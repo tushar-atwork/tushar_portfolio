@@ -1,9 +1,10 @@
 "use client";
 
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, Color, MathUtils, NormalBlending, Vector2, type BufferAttribute, type Points, type ShaderMaterial } from "three";
-import { makeShape, morphProgress, mulberry32, SECTION_SHAPES, SPINNING_SHAPES, type ShapeName } from "@/lib/universe/field-shapes";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useMemo, useRef, type RefObject } from "react";
+import { AdditiveBlending, Color, MathUtils, Vector2, type BufferAttribute, type Points, type ShaderMaterial } from "three";
+import { makeShape, morphProgress, mulberry32, SPINNING_SHAPES, type ShapeName } from "@/lib/universe/field-shapes";
+import type { World } from "./world";
 
 /**
  * The interactive particle field behind the home page. The GPU does the per-particle
@@ -55,32 +56,7 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-const COLORS = {
-  dark: { a: "#8b8bff", b: "#4ee3ff", opacity: 0.9 },
-  light: { a: "#4f46e5", b: "#c026d3", opacity: 0.75 },
-};
-
-/**
- * Where the shape sits (`side`: fraction of the screen width right of centre), how
- * big and how strong it is, decided from the scroll position.
- */
-type Target = { shape: ShapeName; side: number; size: number; strength: number };
-
-function targetForScroll(): Target {
-  const line = window.innerHeight * 0.55;
-  let found: Target = { shape: "sphere", side: 0.24, size: 1, strength: 1 };
-  for (const [id, shape] of SECTION_SHAPES) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    // Running text is left aligned, so below the hero the field moves right, shrinks and dims.
-    if (el.getBoundingClientRect().top < line) found = { shape, side: 0.32, size: 0.75, strength: 0.55 };
-  }
-  // The last section can be too short to ever cross the line.
-  if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4 && document.getElementById("contact")) {
-    found = { shape: "wave", side: 0.32, size: 0.75, strength: 0.55 };
-  }
-  return found;
-}
+const COLORS = { a: "#7b3bff", b: "#1ef0ff" };
 
 /** Points inside the letters, sampled from a 2D canvas, in the range -1..1. */
 function sampleGlyph(text: string): Array<[number, number]> {
@@ -103,7 +79,7 @@ function sampleGlyph(text: string): Array<[number, number]> {
   return points;
 }
 
-function Field({ count, monogram, theme }: { count: number; monogram: string; theme: "light" | "dark" }) {
+export function ParticleField({ worldRef, count, monogram }: { worldRef: RefObject<World>; count: number; monogram: string }) {
   const points = useRef<Points>(null);
   const material = useRef<ShaderMaterial>(null);
   const gl = useThree((s) => s.gl);
@@ -128,68 +104,20 @@ function Field({ count, monogram, theme }: { count: number; monogram: string; th
     [],
   );
 
-  // Everything that changes continuously lives here and is read inside the frame loop.
-  const live = useRef({
-    target: { shape: "sphere", side: 0.24, size: 1, strength: 1 } as Target,
-    shown: "sphere" as ShapeName,
-    pointer: { x: 9, y: 9 },
-    burst: null as null | { x: number; y: number },
-    drag: null as null | { x: number; y: number },
-    spin: { x: 0, y: 0 },
-    yaw: 0,
-  });
-
-  useEffect(() => {
-    const state = live.current;
-    const onScroll = () => { state.target = targetForScroll(); };
-    const toNdc = (e: PointerEvent) => ({ x: (e.clientX / window.innerWidth) * 2 - 1, y: 1 - (e.clientY / window.innerHeight) * 2 });
-    const onMove = (e: PointerEvent) => {
-      state.pointer = toNdc(e);
-      if (state.drag) {
-        state.spin.y += (e.clientX - state.drag.x) * 0.008;
-        state.spin.x += (e.clientY - state.drag.y) * 0.005;
-        state.drag = { x: e.clientX, y: e.clientY };
-      }
-    };
-    const onDown = (e: PointerEvent) => {
-      if ((e.target as Element).closest("a, button, input, textarea, select, label, .card, .chat-panel")) return;
-      state.burst = toNdc(e);
-      // Touch is left alone so that swiping still scrolls the page.
-      if (e.pointerType !== "touch" && e.button === 0) state.drag = { x: e.clientX, y: e.clientY };
-    };
-    const onUp = () => { state.drag = null; };
-    const onLeave = () => { state.pointer = { x: 9, y: 9 }; state.drag = null; };
-
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("pointerdown", onDown, { passive: true });
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    document.documentElement.addEventListener("pointerleave", onLeave);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      document.documentElement.removeEventListener("pointerleave", onLeave);
-    };
-  }, []);
+  const morph = useRef({ shown: "sphere" as ShapeName, yaw: 0 });
 
   useFrame((state, rawDelta) => {
     const mesh = points.current;
     const mat = material.current;
     if (!mesh || !mat) return;
     const delta = Math.min(rawDelta, 0.05); // no jumps after the tab was hidden
-    const s = live.current;
+    const s = worldRef.current;
+    const local = morph.current;
     const u = mat.uniforms as typeof uniforms;
     const t = state.clock.elapsedTime;
 
     // A new section: freeze every particle where it is now and send it to the new shape.
-    if (s.target.shape !== s.shown) {
+    if (s.station.shape !== local.shown) {
       const from = mesh.geometry.getAttribute("position") as BufferAttribute;
       const to = mesh.geometry.getAttribute("aTarget") as BufferAttribute;
       const a = from.array as Float32Array, b = to.array as Float32Array;
@@ -197,11 +125,11 @@ function Field({ count, monogram, theme }: { count: number; monogram: string; th
         const m = morphProgress(u.uMix.value, initial.seeds[i]!);
         for (let k = i * 3; k < i * 3 + 3; k++) a[k] = a[k]! + (b[k]! - a[k]!) * m;
       }
-      b.set(makeShape(s.target.shape, count, glyph));
+      b.set(makeShape(s.station.shape, count, glyph));
       from.needsUpdate = true;
       to.needsUpdate = true;
       u.uMix.value = 0;
-      s.shown = s.target.shape;
+      local.shown = s.station.shape;
     }
 
     u.uMix.value = Math.min(1, u.uMix.value + delta / 1.8);
@@ -217,26 +145,25 @@ function Field({ count, monogram, theme }: { count: number; monogram: string; th
     }
     u.uBurst.value += delta;
 
-    const colors = COLORS[theme];
-    u.uColorA.value.set(colors.a);
-    u.uColorB.value.set(colors.b);
+    u.uColorA.value.set(COLORS.a);
+    u.uColorB.value.set(COLORS.b);
     const narrow = state.size.width < 720;
-    u.uOpacity.value = MathUtils.damp(u.uOpacity.value, colors.opacity * s.target.strength * (narrow ? 0.6 : 1), 3, delta);
+    u.uOpacity.value = MathUtils.damp(u.uOpacity.value, s.station.strength * (narrow ? 0.55 : 0.95), 3, delta);
 
     // Spin: round shapes turn continuously, readable ones only sway.
-    if (SPINNING_SHAPES.has(s.shown)) s.yaw += delta * 0.18;
-    else s.yaw = MathUtils.damp(s.yaw, Math.round(s.yaw / (Math.PI * 2)) * Math.PI * 2 + Math.sin(t * 0.35) * 0.3, 2.5, delta);
+    if (SPINNING_SHAPES.has(local.shown)) local.yaw += delta * 0.18;
+    else local.yaw = MathUtils.damp(local.yaw, Math.round(local.yaw / (Math.PI * 2)) * Math.PI * 2 + Math.sin(t * 0.35) * 0.3, 2.5, delta);
     if (!s.drag) {
       s.spin.x = MathUtils.damp(s.spin.x, 0, 1.2, delta);
       s.spin.y = MathUtils.damp(s.spin.y, 0, 0.6, delta);
     }
     const parallax = s.pointer.x > 2 ? { x: 0, y: 0 } : s.pointer;
-    mesh.rotation.y = s.yaw + s.spin.y + parallax.x * 0.25;
+    mesh.rotation.y = local.yaw + s.spin.y + parallax.x * 0.25;
     mesh.rotation.x = MathUtils.clamp(s.spin.x, -1, 1) - parallax.y * 0.18;
 
     const view = state.viewport.getCurrentViewport(state.camera, [0, 0, 0]);
-    mesh.position.x = MathUtils.damp(mesh.position.x, narrow ? 0 : s.target.side * view.width, 2.4, delta);
-    mesh.scale.setScalar(MathUtils.damp(mesh.scale.x, Math.min(1, view.width / 8) * s.target.size, 2.4, delta));
+    mesh.position.x = MathUtils.damp(mesh.position.x, narrow ? 0 : s.station.side * view.width, 2.4, delta);
+    mesh.scale.setScalar(MathUtils.damp(mesh.scale.x, Math.min(1, view.width / 8) * s.station.size, 2.4, delta));
   });
 
   return (
@@ -253,26 +180,8 @@ function Field({ count, monogram, theme }: { count: number; monogram: string; th
         fragmentShader={fragmentShader}
         transparent
         depthWrite={false}
-        blending={theme === "dark" ? AdditiveBlending : NormalBlending}
+        blending={AdditiveBlending}
       />
     </points>
-  );
-}
-
-export default function ParticleField({ monogram, theme, lowPower, onContextLost }: { monogram: string; theme: "light" | "dark"; lowPower: boolean; onContextLost: () => void }) {
-  return (
-    <Canvas
-      camera={{ position: [0, 0, 12], fov: 45, near: 0.1, far: 100 }}
-      dpr={lowPower ? 1 : [1, 1.5]}
-      gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
-      // The canvas never takes input; the field listens on the window instead, so the page stays clickable.
-      style={{ pointerEvents: "none" }}
-      onCreated={({ gl }) => {
-        // R3F drops the context on purpose after unmounting; only a canvas still on the page has really failed.
-        gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (gl.domElement.isConnected) onContextLost(); });
-      }}
-    >
-      <Field count={lowPower ? 2600 : 7000} monogram={monogram} theme={theme} />
-    </Canvas>
   );
 }

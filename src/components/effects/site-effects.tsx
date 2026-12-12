@@ -5,7 +5,7 @@ import { Component, useEffect, useState, type ReactNode } from "react";
 import { decideStart, detectCapability, hasWebGL } from "@/lib/universe/capability";
 
 // Three.js loads only through this import, after the page is idle and the device has been checked.
-const ParticleField = dynamic(() => import("@/components/scene/ParticleField"), { ssr: false });
+const SiteScene = dynamic(() => import("@/components/scene/SiteScene"), { ssr: false });
 
 const STORAGE_KEY = "fx";
 
@@ -51,11 +51,38 @@ function tiltCards(): () => void {
   };
 }
 
-/** The home page's 3D layer, its on/off switch and the card tilt. Purely decorative: the page works without it. */
+/** A ring that trails the mouse and swells over anything clickable. The normal cursor stays. */
+function trailCursor(): () => void {
+  if (!window.matchMedia("(pointer: fine)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  const ring = document.createElement("div");
+  ring.className = "cursor-ring";
+  ring.setAttribute("aria-hidden", "true");
+  document.body.append(ring);
+  let x = -100, y = -100, rx = -100, ry = -100, frame = 0;
+  const onMove = (e: PointerEvent) => {
+    x = e.clientX;
+    y = e.clientY;
+    ring.classList.toggle("over", !!(e.target as Element).closest?.("a, button, input, textarea, .card, .orbit"));
+  };
+  const tick = () => {
+    rx += (x - rx) * 0.18;
+    ry += (y - ry) * 0.18;
+    ring.style.translate = `${rx}px ${ry}px`;
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  document.addEventListener("pointermove", onMove, { passive: true });
+  return () => {
+    cancelAnimationFrame(frame);
+    document.removeEventListener("pointermove", onMove);
+    ring.remove();
+  };
+}
+
+/** The home page's 3D world, its on/off switch, the card tilt and the cursor ring. Purely decorative: the page works without it. */
 export function SiteEffects({ monogram }: { monogram: string }) {
   const [enabled, setEnabled] = useState<boolean | null>(null); // null: not available or not checked yet
   const [lowPower, setLowPower] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
 
   useEffect(() => {
     // Wait for an idle moment so the 3D code never competes with the first paint.
@@ -75,25 +102,12 @@ export function SiteEffects({ monogram }: { monogram: string }) {
   }, []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => {
-      const attr = root.getAttribute("data-theme");
-      setTheme(attr === "light" || attr === "dark" ? attr : mq.matches ? "dark" : "light");
-    };
-    sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-    mq.addEventListener("change", sync);
-    return () => { observer.disconnect(); mq.removeEventListener("change", sync); };
-  }, []);
-
-  useEffect(() => {
     if (!enabled) return;
     const root = document.documentElement;
     root.dataset.fx = "on";
     const untilt = tiltCards();
-    return () => { delete root.dataset.fx; untilt(); };
+    const untrail = trailCursor();
+    return () => { delete root.dataset.fx; untilt(); untrail(); };
   }, [enabled]);
 
   if (enabled === null) return null;
@@ -108,7 +122,7 @@ export function SiteEffects({ monogram }: { monogram: string }) {
       {enabled && (
         <div className="fx-layer" aria-hidden="true">
           <Boundary onError={() => setEnabled(null)}>
-            <ParticleField monogram={monogram} theme={theme} lowPower={lowPower} onContextLost={() => setEnabled(null)} />
+            <SiteScene monogram={monogram} lowPower={lowPower} onContextLost={() => setEnabled(null)} />
           </Boundary>
         </div>
       )}

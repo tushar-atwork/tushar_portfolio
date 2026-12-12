@@ -1,3 +1,5 @@
+// next/font only works inside the Next compiler.
+vi.mock("@/lib/site/fonts", () => ({ displayFont: { variable: "font-display" }, bodyFont: { variable: "font-body" } }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,7 +112,7 @@ describe("public site", () => {
     expect(JSON.parse(ld![1]!).name).toBe("A</script><b>x");
   });
 
-  it("layout: landmarks, nav built from published sections, theme default from settings", async () => {
+  it("layout: landmarks, nav built from published sections, one fixed look", async () => {
     const out = await html(await SiteLayout({ children: createElement("p", null, "child") }));
     expect(out).toContain("<header");
     expect(out.match(/<main/g)).toHaveLength(1);
@@ -118,7 +120,7 @@ describe("public site", () => {
     expect(out).toContain('aria-label="Primary"');
     expect(out).toContain('href="/#work"');
     expect(out).toContain("My Work");
-    expect(out).toContain('"dark"'); // default theme script
+    expect(out).toContain('class="neon ');
     const meta = await layoutMetadata();
     expect(meta.description).toBe("A test site.");
   });

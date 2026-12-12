@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ContactForm } from "@/components/contact-form";
-import { parseFocusAction, applyFocusAction, type FocusAction } from "@/lib/universe/actions";
-import type { ChatMode } from "./chat-launcher";
+import { parseFocusAction, type FocusAction } from "@/lib/universe/actions";
 
 type Turn = { role: "user" | "assistant"; content: string; draft?: string; focus?: FocusAction };
 
@@ -20,7 +19,7 @@ const GREETING: Turn = {
   content: "Hi! Ask me about Tushar's projects, skills or experience. I can also take you to a section or help you write him a message.",
 };
 
-export function ChatPanel({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
+export function ChatPanel({ onClose }: { onClose: () => void }) {
   const id = useId();
   const [turns, setTurns] = useState<Turn[]>([GREETING]);
   const [input, setInput] = useState("");
@@ -53,8 +52,7 @@ export function ChatPanel({ mode, onClose }: { mode: ChatMode; onClose: () => vo
       // The browser re-validates everything the server sent; unknown actions are dropped.
       const focus = (data.actions ?? []).map(parseFocusAction).find((a): a is FocusAction => a !== null);
       const draft = data.draft && typeof data.draft.message === "string" ? data.draft.message.slice(0, 4000) : undefined;
-      if (focus && mode === "universe") applyFocusAction(focus);
-      setTurns((t) => [...t, { role: "assistant", content: data.reply!, ...(draft ? { draft } : {}), ...(focus && mode === "site" ? { focus } : {}) }]);
+      setTurns((t) => [...t, { role: "assistant", content: data.reply!, ...(draft ? { draft } : {}), ...(focus ? { focus } : {}) }]);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -74,7 +72,7 @@ export function ChatPanel({ mode, onClose }: { mode: ChatMode; onClose: () => vo
           <div key={i} className={`chat-turn chat-${t.role}`}>
             <span className="sr-only">{t.role === "user" ? "You: " : "Assistant: "}</span>
             <p style={{ whiteSpace: "pre-wrap" }}>{t.content}</p>
-            {t.focus && t.focus.nodeId && <p><Link href={`/universe#${t.focus.nodeId}`}>Show this in the 3D universe</Link></p>}
+            {t.focus && t.focus.nodeId && <p><Link href={`/#${t.focus.nodeId}`}>Show me that section</Link></p>}
             {t.draft && (
               <div className="chat-draft">
                 <p className="muted">Draft only. Add your name and email, review it, and press Send. Nothing has been sent.</p>

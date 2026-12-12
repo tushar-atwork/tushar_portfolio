@@ -17,7 +17,7 @@ test.describe("home page 3D effects", () => {
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${SHOTS}/home-fx-hero.png` });
 
-    for (const [id, name] of [["work", "work"], ["skills", "skills"], ["contact", "contact"]] as const) {
+    for (const [id, name] of [["about", "about"], ["work", "work"], ["skills", "skills"], ["contact", "contact"]] as const) {
       await page.evaluate((target) => document.getElementById(target)?.scrollIntoView({ behavior: "instant" }), id);
       await page.waitForTimeout(2500);
       await page.screenshot({ path: `${SHOTS}/home-fx-${name}.png` });
@@ -36,8 +36,8 @@ test.describe("home page 3D effects", () => {
   test("links stay clickable above the canvas", async ({ page }) => {
     await page.goto("/");
     await expect(field(page)).toBeVisible();
-    await page.getByRole("link", { name: "Explore the 3D universe" }).click();
-    await expect(page).toHaveURL(/\/universe/);
+    await page.getByRole("link", { name: "View selected work" }).click();
+    await expect(page).toHaveURL(/#work$/);
   });
 
   test("reduced motion: nothing 3D starts until the visitor asks", async ({ browser }) => {
