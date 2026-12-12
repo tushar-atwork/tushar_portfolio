@@ -102,6 +102,18 @@ describe("public site", () => {
     expect(out).toContain('loading="lazy"');
   });
 
+  it("story: CMS text overrides the defaults, is escaped, and every project is in the HTML", async () => {
+    await collectionsFor(t.db).settings.updateOne({ _id: "settings" }, { $set: { story: {
+      siteTitle: "My <b>Day</b>", closingLine: "Bye now.", prepActivities: ["Mock interviews"], chapters: { break: { caption: "Sandwich time." } },
+    } } });
+    const out = await html(await HomePage());
+    for (const expected of ["My &lt;b&gt;Day&lt;/b&gt;", "Bye now.", "Mock interviews", "Sandwich time.", "Placement preparation", "Summary of live-one", "Fast", "Based in Earth"]) {
+      expect(out).toContain(expected);
+    }
+    expect(out).not.toContain("Coding practice");
+    for (const id of ["wake", "about", "skills", "experience", "break", "ai-lab", "prep", "work", "contact"]) expect(out).toContain(`href="#${id}"`);
+  });
+
   it("the hero image is eager and the JSON-LD cannot break out of its script tag", async () => {
     await collectionsFor(t.db).profile.updateOne({ _id: "profile" }, { $set: { name: "A</script><b>x" } });
     const out = await html(await HomePage());

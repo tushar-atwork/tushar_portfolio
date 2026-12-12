@@ -53,6 +53,8 @@ function Director({ ids, frameRef, shadows }: { ids: ChapterId[]; frameRef: RefO
     if (gl.domElement.dataset.state !== state) gl.domElement.dataset.state = state;
     const at = story.current.toFixed(2);
     if (gl.domElement.dataset.story !== at) gl.domElement.dataset.story = at;
+    const settled = String(story.current === target);
+    if (gl.domElement.dataset.settled !== settled) gl.domElement.dataset.settled = settled;
   });
 
   return (

@@ -315,3 +315,23 @@ Each phase ends with a local review. Nothing is deployed.
 2. Accept not adding Drei, Motion and Zustand.
 3. Accept the one optional `story` field in Settings.
 4. Your personal lunch line, and whether to add Next.js, MySQL or PHP as skills.
+
+## Phase 1 as built (greybox, awaiting review)
+
+This section overrides the plan above where they differ.
+
+**Decisions taken:** free base model customised in Blender (later phase); no Drei, Motion or Zustand; optional `Settings.story` added; neutral lunch scene; only CMS skills shown.
+
+**Added:** an 18:00 Placement preparation chapter (interview preparation, coding practice, reviewing GitHub and LinkedIn, improving the portfolio). Selected Work moved to 20:00 and shows published project records as accessible tabs on a laptop.
+
+**Differences from the plan**
+
+- The character is a box-built placeholder. Movements are pose blends.
+- The existing neon palette and fonts are unchanged.
+- Camera moves are eased straight lines, not Catmull-Rom curves.
+- On phones the 3D scene takes 40% of the screen height, not 55%.
+- The Experience chapter shows a desk and whiteboard. The call scene was dropped so it implies no responsibility that the CMS does not state.
+- The 2D fallback is text only. Per-chapter illustrations remain in Phase 5.
+- The old effect modules are unused and still in the tree until Phase 6.
+
+**Not verified:** frame rate on a real GPU or phone (tests use software WebGL), a manual screen reader pass, the admin Story form in a browser.

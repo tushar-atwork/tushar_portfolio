@@ -277,14 +277,19 @@ html:not([data-fx="on"]) .marquee-track { animation-play-state: paused; }
 .time-rail a:hover .rail-label, .time-rail a:focus-visible .rail-label { opacity: 1; }
 
 /* With the 3D scene: tall chapters drive the story, and text sits beside the action. */
-html[data-story] { scroll-behavior: auto; }
+html[data-story] { scroll-behavior: auto; scroll-padding-top: var(--header-h, 5rem); }
 html[data-fx="on"] .chapter { min-height: var(--chapter-h); padding-top: 1.5rem; }
 html[data-fx="on"] .chapter-inner { max-width: 29rem; }
 html[data-fx="on"] .chapter-inner[data-stick] { position: sticky; top: calc(var(--header-h, 4rem) + 1.5rem); }
 html[data-fx="on"] .chapter .skill-groups { grid-template-columns: 1fr 1fr; gap: .75rem 1rem; }
 html[data-fx="on"] .fx-layer::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(7 4 26 / .94) 0, rgb(7 4 26 / .86) 36%, rgb(7 4 26 / 0) 54%); }
 @media (min-width: 1500px) { html[data-fx="on"] .chapter { padding-left: 4rem; max-width: none; } }
-@media (min-width: 721px) { html[data-fx="on"] .laptop-screen { max-height: max(12rem, calc(100svh - var(--header-h, 4rem) - 19rem)); overflow-y: auto; } }
+/* The project chapter is capped to the screen so it can pin; long project text scrolls inside the laptop. */
+@media (min-width: 721px) {
+  html[data-fx="on"] #work .chapter-inner { display: flex; flex-direction: column; max-height: max(28rem, calc(100svh - var(--header-h, 4rem) - 5rem)); }
+  html[data-fx="on"] #work .laptop { display: flex; flex-direction: column; min-height: 0; }
+  html[data-fx="on"] #work .laptop-screen { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+}
 
 @media (max-width: 720px) {
   .site-header nav ul { gap: 0 .9rem; }
@@ -302,6 +307,7 @@ html[data-fx="on"] .fx-layer::after { content: ""; position: absolute; inset: 0;
   html[data-fx="on"] { scroll-padding-top: calc(var(--header-h, 6rem) + 40svh); }
   html[data-fx="on"] .fx-layer { inset: var(--header-h, 6rem) 0 auto 0; height: 40svh; z-index: 30; border-bottom: 1px solid var(--border); }
   html[data-fx="on"] .fx-layer::after { content: none; }
+  html[data-fx="on"] .chapter { min-height: 75svh; }
   html[data-fx="on"] #wake { padding-top: calc(40svh + 1.5rem); }
   html[data-fx="on"] .chapter-inner[data-stick] { top: calc(var(--header-h, 6rem) + 40svh + 1rem); }
   .chapter.hero .avatar { width: 4rem; height: 4rem; }

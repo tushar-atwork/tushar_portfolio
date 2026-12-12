@@ -56,8 +56,14 @@ test.describe("contact form", () => {
   test("a bot that fills the hidden field stores nothing", async ({ page }) => {
     await page.goto("/");
     const form = await fillContact(page, "Spam spam spam spam spam spam.");
-    await page.locator('input[name="website"]').evaluate((el: HTMLInputElement) => { el.value = "http://spam.example"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+    // React only sees a programmatic value that goes through the native setter.
+    await page.locator('input[name="website"]').evaluate((el: HTMLInputElement) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, "http://spam.example");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const answer = page.waitForResponse("**/api/contact/prepare");
     await form.getByRole("button", { name: "Review message" }).click();
+    expect((await answer).status()).toBe(422); // refused by the server's honeypot check
     await expect(page.getByRole("heading", { name: "Review your message" })).toHaveCount(0);
     expect(await messageCount()).toBe(1); // unchanged from the previous test
   });
