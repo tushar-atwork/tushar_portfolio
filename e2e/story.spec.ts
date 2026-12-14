@@ -1,10 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const CHAPTERS = ["wake", "about", "skills", "experience", "break", "ai-lab", "prep", "work", "contact"];
+const CHAPTERS = ["wake", "about", "commute", "skills", "experience", "break", "ai-lab", "gym", "prep", "work", "contact"];
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 const canvas = (page: Page) => page.locator(".fx-layer canvas");
+/** The header link to a chapter. */
+const navLink = (page: Page, id: string) => page.locator(`.site-header nav a[href$="#${id}"]`);
 
 async function openWith3d(page: Page, path = "/") {
   await page.goto(path);
@@ -39,12 +41,12 @@ test.describe("the story in 3D", () => {
     page.on("pageerror", (e) => problems.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
     await openWith3d(page);
-    await expect(page.locator(".time-rail a")).toHaveCount(CHAPTERS.length);
 
     const forward: string[] = [];
     for (const id of CHAPTERS.slice(0, -1)) {
       forward.push(await visit(page, id, 0.3));
-      await expect(page.locator(`.time-rail a[href="#${id}"]`)).toHaveAttribute("aria-current", "step");
+      // Chapter text and scene stay together: the chapter being played is the one on screen.
+      await expect(page.locator(`#${id} .chapter-inner`)).toHaveCSS("opacity", "1");
     }
     const backward: string[] = [];
     for (const id of CHAPTERS.slice(0, -1).reverse()) backward.unshift(await visit(page, id, 0.3));
@@ -53,26 +55,45 @@ test.describe("the story in 3D", () => {
     expect(problems.filter((p) => !/GPU stall|swiftshader/i.test(p))).toEqual([]);
   });
 
-  test("Contact is one click away: rail, header, hero button and direct link", async ({ page }) => {
+  test("Contact is one click away: header, hero button and direct link", async ({ page }) => {
     await openWith3d(page);
     const form = page.locator(".contact-form");
     for (const link of [
-      page.locator('.time-rail a[href="#contact"]'),
       page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Contact" }),
       page.getByRole("link", { name: "Get in touch" }),
     ]) {
-      await page.evaluate(() => scrollTo(0, 0));
+      // The hero comes after the opening badge, so start from its chapter.
+      await page.evaluate(() => document.getElementById("wake")!.scrollIntoView());
       await link.click();
       await expect(form.getByLabel("Your name")).toBeInViewport();
     }
     await openWith3d(page, "/#contact");
     await expect(form.getByLabel("Your name")).toBeInViewport();
-    await expect.poll(() => canvas(page).getAttribute("data-story")).toMatch(/^8\./);
+    await expect.poll(() => canvas(page).getAttribute("data-story")).toMatch(/^10\./);
+  });
+
+  test("resizing the window keeps the visitor on the same chapter", async ({ page }) => {
+    await openWith3d(page, "/#contact");
+    for (const size of [{ width: 1000, height: 700 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(size);
+      await expect.poll(() => canvas(page).getAttribute("data-story"), { timeout: 30_000 }).toMatch(/^10\./);
+      await expect(page.locator(".contact-form").getByLabel("Your name")).toBeInViewport();
+    }
+  });
+
+  test("skip goes to the scrollable portfolio, and replay starts the day again", async ({ page }) => {
+    await openWith3d(page);
+    await page.getByRole("button", { name: /Skip to portfolio/ }).click();
+    await expect(page.locator("#portfolio-h")).toBeInViewport();
+    await axe(page);
+    await page.getByRole("button", { name: /Replay/ }).click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(2000);
+    await page.getByRole("button", { name: /Pause/ }).click();
   });
 
   test("the laptop shows real project information and works from the keyboard", async ({ page }) => {
     await openWith3d(page);
-    await page.locator('.time-rail a[href="#work"]').click();
+    await navLink(page, "work").click();
     const first = page.getByRole("tab", { name: "Fixture Project One" });
     await expect(first).toHaveAttribute("aria-selected", "true");
     const panel = page.getByRole("tabpanel");
@@ -127,7 +148,7 @@ test.describe("2D fallback", () => {
     await expect(page.getByRole("button", { name: /3D effects/ })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Placement preparation" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Fixture Project Two" })).toBeVisible();
-    await page.locator('.time-rail a[href="#contact"]').click();
+    await navLink(page, "contact").click();
     await expect(page.locator(".contact-form").getByLabel("Your name")).toBeInViewport();
     await axe(page);
   });
@@ -136,25 +157,26 @@ test.describe("2D fallback", () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto("/");
-    await expect(page.getByText("Summary for Fixture Project One.")).toBeVisible();
-    await expect(page.getByText("Summary for Fixture Project Two.")).toBeVisible();
-    await page.locator('.time-rail a[href="#contact"]').click();
+    // Each summary is also in the portfolio that the 3D story ends with, hidden without JavaScript.
+    await expect(page.locator("#work").getByText("Summary for Fixture Project One.")).toBeVisible();
+    await expect(page.locator("#work").getByText("Summary for Fixture Project Two.")).toBeVisible();
+    await navLink(page, "contact").click();
     await expect(page).toHaveURL(/#contact$/);
     await context.close();
   });
 });
 
 test.describe("phones (360px)", () => {
-  test("no sideways scrolling, Contact visible in header and rail, no axe violations", async ({ browser }) => {
+  test("no sideways scrolling, Contact and the assistant visible, no axe violations", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     await openWith3d(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     for (const link of [
       page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Contact" }),
-      page.locator('.time-rail a[href="#contact"]'),
+      page.getByRole("button", { name: "Ask about Tushar" }),
     ]) await expect(link).toBeInViewport({ ratio: 1 });
-    await page.locator('.time-rail a[href="#contact"]').tap();
+    await navLink(page, "contact").tap();
     await expect(page.locator(".contact-form").getByLabel("Your name")).toBeInViewport();
     await axe(page);
     await context.close();

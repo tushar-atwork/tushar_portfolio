@@ -5,9 +5,14 @@ import { useRef, type RefObject } from "react";
 import { Color, type Group, type Mesh, type MeshBasicMaterial, type PointLight } from "three";
 import { storyStore } from "@/lib/story/store";
 import type { Frame } from "@/lib/story/timeline";
+import { Prop } from "./Prop";
+import { WallClock } from "./WallClock";
 
-/** Greybox set: plain boxes marking where the real furniture and rooms will go. */
-const WALL = "#a9a7b3", FLOOR = "#77717c", WOOD = "#8a735f", SOFT = "#c9c5cf", DARK = "#34323d";
+/**
+ * The home and, for office hours, the office. Both share the desk, whiteboard,
+ * table and projects; the rooms around them are swapped by the frame's set.
+ */
+const WALL = "#b3adb8", FLOOR = "#7d6d66", SOFT = "#c9c5cf", DARK = "#34323d";
 const SCREENS = ["#5ad1c8", "#f2b155", "#9a8cff", "#ff8a80", "#7fd179", "#64a8ff"];
 
 type Vec = [number, number, number];
@@ -17,16 +22,6 @@ function Box({ size, at, color, shadow = true }: { size: Vec; at: Vec; color: st
       <boxGeometry args={size} />
       <meshStandardMaterial color={color} roughness={0.9} />
     </mesh>
-  );
-}
-
-function Legs({ at, w, d, h }: { at: [number, number]; w: number; d: number; h: number }) {
-  return (
-    <>
-      {([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([x, z]) => (
-        <Box key={`${x}${z}`} size={[0.07, h, 0.07]} at={[at[0] + (x * w) / 2, h / 2, at[1] + (z * d) / 2]} color={DARK} />
-      ))}
-    </>
   );
 }
 
@@ -59,6 +54,11 @@ export function Apartment({ frameRef, projectCount }: { frameRef: RefObject<Fram
     if (!set) return;
     const part = (name: string) => set.getObjectByName(name);
     const t = clock.elapsedTime;
+
+    const office = frameRef.current.set === "office";
+    const home = part("homeRooms"), work = part("officeRooms");
+    if (home) home.visible = !office;
+    if (work) work.visible = office;
 
     const { sky, other } = colour.current;
     sky.set(light.from.sky).lerp(other.set(light.to.sky), light.mix);
@@ -94,59 +94,85 @@ export function Apartment({ frameRef, projectCount }: { frameRef: RefObject<Fram
         <meshStandardMaterial color={FLOOR} />
       </mesh>
       <Box size={[12.2, 2.6, 0.1]} at={[0, 1.3, -4.02]} color={WALL} shadow={false} />
+      {/* Skirting board, and a rug under the desk. */}
+      <Box size={[12, 0.09, 0.03]} at={[0, 0.045, -3.955]} color={SOFT} shadow={false} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0.7]} receiveShadow>
+        <planeGeometry args={[2.6, 1.9]} />
+        <meshStandardMaterial color="#4d4a6b" roughness={1} />
+      </mesh>
+      {/* One clock for home and office, clear of both rooms' windows. */}
+      <WallClock frameRef={frameRef} position={[-4.75, 1.45, -3.97]} />
       <Box size={[0.1, 2.6, 6]} at={[-6.02, 1.3, -1]} color={WALL} shadow={false} />
       <Box size={[0.1, 1.2, 6]} at={[6.02, 0.6, -1]} color={WALL} shadow={false} />
       <Box size={[0.08, 1.15, 2.4]} at={[-2, 0.575, -2.8]} color={WALL} />
       <Box size={[0.08, 1.15, 2.4]} at={[1, 0.575, -2.8]} color={WALL} />
 
-      {/* Bedroom */}
-      <Box size={[2.2, 0.36, 1.25]} at={[-4.55, 0.18, -2.75]} color={WOOD} />
-      <Box size={[2.1, 0.14, 1.15]} at={[-4.55, 0.43, -2.75]} color={SOFT} />
-      <Box size={[0.1, 0.9, 1.25]} at={[-5.68, 0.45, -2.75]} color={WOOD} />
-      <Box size={[0.34, 0.1, 0.8]} at={[-5.35, 0.55, -2.75]} color="#eeecf2" />
-      <group name="duvet" position={[-4.05, 0.62, -2.75]}>
-        <Box size={[1.15, 0.26, 1.2]} at={[0, 0, 0]} color="#7286a8" />
-      </group>
-      <Box size={[0.45, 0.5, 0.4]} at={[-5.45, 0.25, -1.85]} color={WOOD} />
-      <mesh ref={phone} position={[-5.45, 0.52, -1.85]}>
-        <boxGeometry args={[0.1, 0.03, 0.18]} />
-        <meshBasicMaterial color="#20202a" />
-      </mesh>
-      <SkyWindow x={-3} pane={(el) => { panes.current[0] = el; }} />
-      {(["curtainL", "curtainR"] as const).map((name) => (
-        <group key={name} name={name} position={[-3, 1.55, -3.82]}>
-          <Box size={[0.75, 1.35, 0.06]} at={[0, 0, 0]} color="#5d5578" />
+      <group name="homeRooms">
+        {/* Bedroom. The bed lies along x with its head at the left wall. */}
+        <Prop name="bed" size={[1.3, 0.8, 2.3]} at={[-4.6, 0, -2.75]} turn={-Math.PI / 2} />
+        <group name="duvet" position={[-4.05, 0.66, -2.75]}>
+          <Box size={[1.15, 0.24, 1.2]} at={[0, 0, 0]} color="#56698f" />
         </group>
-      ))}
+        <Prop name="nightstand" size={[0.45, 0.5, 0.4]} at={[-5.45, 0, -1.8]} />
+        <Prop name="clock" size={{ height: 0.17 }} at={[-5.55, 0.5, -1.85]} turn={0.7} />
+        <mesh ref={phone} position={[-5.3, 0.52, -1.75]}>
+          <boxGeometry args={[0.09, 0.025, 0.17]} />
+          <meshBasicMaterial color="#20202a" />
+        </mesh>
+        <SkyWindow x={-3} pane={(el) => { panes.current[0] = el; }} />
+        {(["curtainL", "curtainR"] as const).map((name) => (
+          <group key={name} name={name} position={[-3, 1.55, -3.82]}>
+            <Box size={[0.75, 1.35, 0.06]} at={[0, 0, 0]} color="#5d5578" />
+          </group>
+        ))}
 
-      {/* Bathroom */}
-      <Box size={[0.9, 0.85, 0.45]} at={[-0.7, 0.425, -3.72]} color={SOFT} />
-      <Box size={[0.55, 0.07, 0.3]} at={[-0.7, 0.88, -3.68]} color="#eeecf2" />
-      <Box size={[0.75, 0.85, 0.04]} at={[-0.7, 1.55, -3.95]} color="#cfe4ee" shadow={false} />
+        {/* Bathroom */}
+        <Prop name="sink" size={[0.65, 0.95, 0.5]} at={[-0.7, 0, -3.68]} />
+        <Prop name="mirror" size={[0.65, 0.9, 0.12]} at={[-0.7, 1.1, -3.9]} />
+        <Prop name="towel" size={[0.6, 0.55, 0.16]} at={[-1.55, 0.75, -3.86]} />
 
-      {/* Kitchen */}
-      <Box size={[1.9, 0.9, 0.55]} at={[2.2, 0.45, -3.68]} color={WOOD} />
-      <Box size={[0.36, 0.46, 0.32]} at={[2.0, 1.13, -3.72]} color={DARK} />
-      <Box size={[0.1, 0.11, 0.1]} at={[2.4, 0.96, -3.55]} color="#e8e6e1" />
-      <SkyWindow x={4.4} pane={(el) => { panes.current[1] = el; }} />
-      <Box size={[1.15, 0.06, 0.75]} at={[4.3, 0.74, -2.65]} color={WOOD} />
-      <Legs at={[4.3, -2.65]} w={1} d={0.6} h={0.71} />
-      <mesh position={[4.3, 0.785, -2.45]}>
-        <cylinderGeometry args={[0.17, 0.17, 0.03, 20]} />
+        {/* Kitchen */}
+        {[1.5, 1.98, 2.46, 2.94].map((x) => <Prop key={x} name="counter" size={[0.48, 0.9, 0.55]} at={[x, 0, -3.68]} />)}
+        <Prop name="coffee" size={[0.38, 0.44, 0.34]} at={[2.0, 0.9, -3.7]} />
+        <Prop name="mug" size={{ height: 0.11 }} at={[2.45, 0.9, -3.55]} />
+        <Prop name="fridge" size={[0.8, 1.75, 0.62]} at={[3.65, 0, -3.65]} />
+        <SkyWindow x={4.8} pane={(el) => { panes.current[1] = el; }} />
+      </group>
+
+      {/* The office: big windows, other desks, plants. */}
+      <group name="officeRooms" visible={false}>
+        <SkyWindow x={-3.6} pane={(el) => { panes.current[2] = el; }} />
+        <SkyWindow x={-2} pane={(el) => { panes.current[3] = el; }} />
+        <SkyWindow x={3.4} pane={(el) => { panes.current[4] = el; }} />
+        {[-4.3, -0.5, 2.4].map((x) => (
+          <group key={x}>
+            <Prop name="desk" size={[1.4, 0.74, 0.65]} at={[x, 0, -3.45]} />
+            <Prop name="monitor" size={[0.55, 0.42, 0.14]} at={[x, 0.74, -3.55]} />
+            <Prop name="keyboard" size={{ width: 0.42 }} at={[x, 0.74, -3.3]} />
+            <Prop name="officechair" size={[0.55, 0.95, 0.55]} at={[x + 0.15, 0, -2.85]} turn={Math.PI + 0.35} />
+            <Box size={[1.5, 0.5, 0.05]} at={[x, 0.95, -3.82]} color="#5b7a8c" />
+          </group>
+        ))}
+        <Prop name="plant" size={{ height: 0.9 }} at={[-5.4, 0, -3.3]} />
+        <Prop name="plant" size={{ height: 0.7 }} at={[5.2, 0, -3.4]} />
+      </group>
+
+      {/* Lunch table */}
+      <Prop name="table" size={[1.15, 0.75, 0.8]} at={[4.3, 0, -2.65]} />
+      <mesh position={[4.3, 0.765, -2.42]}>
+        <cylinderGeometry args={[0.17, 0.17, 0.02, 20]} />
         <meshStandardMaterial color="#eeecf2" />
       </mesh>
-      <Box size={[0.46, 0.08, 0.44]} at={[4.3, 0.43, -1.9]} color={DARK} />
-      <Box size={[0.46, 0.55, 0.06]} at={[4.3, 0.74, -1.67]} color={DARK} />
+      <Prop name="chair" size={{ height: 0.95 }} at={[4.3, 0, -1.9]} turn={Math.PI} />
 
       {/* Desk */}
-      <Box size={[1.8, 0.06, 0.8]} at={[0, 0.72, 0.25]} color={WOOD} />
-      <Legs at={[0, 0.25]} w={1.65} d={0.65} h={0.7} />
-      <Box size={[0.48, 0.08, 0.46]} at={[0, 0.42, 1.02]} color={DARK} />
-      <Box size={[0.48, 0.55, 0.06]} at={[0, 0.74, 1.27]} color={DARK} />
-      <Box size={[0.5, 0.025, 0.34]} at={[0, 0.765, 0.38]} color={DARK} />
-      <group name="lid" position={[0, 0.78, 0.21]}>
+      <Prop name="desk" size={[1.8, 0.75, 0.8]} at={[0, 0, 0.25]} />
+      <Prop name="officechair" size={[0.6, 1.0, 0.6]} at={[0, 0, 0.94]} turn={Math.PI} />
+      <Prop name="books" size={{ height: 0.18 }} at={[0.65, 0.75, 0.12]} />
+      <Box size={[0.5, 0.025, 0.3]} at={[0, 0.765, 0.47]} color={DARK} />
+      <group name="lid" position={[0, 0.78, 0.32]}>
         <Box size={[0.5, 0.34, 0.02]} at={[0, 0.17, 0]} color={DARK} />
-        <mesh ref={screen} position={[0, 0.17, 0.012]}>
+        <mesh name="deskScreen" ref={screen} position={[0, 0.17, 0.012]}>
           <planeGeometry args={[0.45, 0.29]} />
           <meshBasicMaterial color={SCREENS[0]} />
         </mesh>

@@ -5,6 +5,7 @@ import { useState } from "react";
 export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,18 +44,15 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate>
-      <p>
-        <label htmlFor="username">Username</label>
-        <br />
-        <input id="username" name="username" type="text" autoComplete="username" required maxLength={64} />
-      </p>
-      <p>
-        <label htmlFor="password">Password</label>
-        <br />
-        <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={256} />
-      </p>
-      <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+    <form onSubmit={onSubmit} noValidate className="cms-form">
+      <label htmlFor="username">Username</label>
+      <input id="username" name="username" type="text" autoComplete="username" required maxLength={64} />
+      <label htmlFor="password">Password</label>
+      <div className="input-row">
+        <input id="password" name="password" type={show ? "text" : "password"} autoComplete="current-password" required maxLength={256} />
+        <button type="button" aria-pressed={show} aria-controls="password" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button>
+      </div>
+      <button type="submit" className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       <p role="alert" aria-live="polite">{error}</p>
     </form>
   );

@@ -14,11 +14,13 @@ import { join } from "node:path";
  */
 
 const ROOT = ".next/static";
-const BUDGET_GZIP_KB = Number(process.env.BUNDLE_BUDGET_KB ?? 260); // all chunks, admin included
+// 2026-12: GSAP + ScrollTrigger (lazy, about 45 KB) and the posed character and wall clock raised these two.
+const BUDGET_GZIP_KB = Number(process.env.BUNDLE_BUDGET_KB ?? 300); // all chunks, admin included
 const PAGE_BUDGET_GZIP_KB = Number(process.env.BUNDLE_PAGE_BUDGET_KB ?? 150); // per public page (modern browsers; the framework runtime alone is ~120 KB)
-const SCENE_BUDGET_GZIP_KB = Number(process.env.BUNDLE_SCENE_BUDGET_KB ?? 260); // lazy 3D code, loaded on demand
+const SCENE_BUDGET_GZIP_KB = Number(process.env.BUNDLE_SCENE_BUDGET_KB ?? 270); // lazy 3D code, loaded on demand
 const PUBLIC_PAGES = ["index.html", "projects.html", "ai-lab.html"];
-const THREE_MARKERS = ["WebGLRenderer", "@react-three/fiber", "react-three-fiber"];
+// The model loader can be split into its own chunk, without any of the core names.
+const THREE_MARKERS = ["WebGLRenderer", "@react-three/fiber", "react-three-fiber", "THREE.GLTFLoader"];
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

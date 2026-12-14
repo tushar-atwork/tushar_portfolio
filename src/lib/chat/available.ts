@@ -1,11 +1,14 @@
 import "server-only";
 import { parseEnvSubset } from "../env.ts";
 
-/** Whether the assistant is configured at all (feature switch and API key). The widget is hidden otherwise. */
+/**
+ * Whether to show the assistant: always, unless AI_ENABLED switches it off. A
+ * missing API key or a disabled setting is reported inside the panel (the chat
+ * route answers 503), so visitors can still find it and use the contact form.
+ */
 export function chatAvailable(): boolean {
   try {
-    const env = parseEnvSubset(["AI_ENABLED", "GOOGLE_GENERATIVE_AI_API_KEY"], process.env);
-    return env.AI_ENABLED && !!env.GOOGLE_GENERATIVE_AI_API_KEY;
+    return parseEnvSubset(["AI_ENABLED"], process.env).AI_ENABLED;
   } catch {
     return false;
   }

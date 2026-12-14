@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   aiExperimentPublicShape, aiNotePublicShape, experiencePublicShape, profilePublicShape,
-  projectPublicShape, settingsDocSchema, settingsPublicShape, skillPublicShape, storySchema,
+  liveSchema, assistantSchema, displaySchema, projectPublicShape, settingsDocSchema, settingsPublicShape, skillPublicShape, storySchema,
 } from "../db/schemas.ts";
 import type { EntityKey } from "./entities.ts";
 
@@ -126,6 +126,9 @@ const SETTINGS_SECTIONS = {
   seo: settingsPublicShape.seo,
   chat: settingsDocSchema.shape.chat,
   story: storySchema,
+  live: liveSchema,
+  assistant: assistantSchema,
+  display: displaySchema,
 } as const;
 export type SettingsSection = keyof typeof SETTINGS_SECTIONS;
 

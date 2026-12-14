@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { securityHeaders } from "./src/lib/security-headers";
+import { RESUME_FRAME_HEADERS, securityHeaders } from "./src/lib/security-headers";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -21,7 +21,12 @@ const nextConfig: NextConfig = {
     return [{ source: "/universe", destination: "/", permanent: false }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders(isDev) }];
+    // Order matters: for the same header, the later entry wins.
+    return [
+      { source: "/:path*", headers: securityHeaders(isDev) },
+      { source: "/resume", headers: RESUME_FRAME_HEADERS },
+      { source: "/resume.pdf", headers: RESUME_FRAME_HEADERS },
+    ];
   },
   async rewrites() {
     return {

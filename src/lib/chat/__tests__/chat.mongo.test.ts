@@ -69,12 +69,18 @@ const ask = (text = "What does Tushar do?") => ({ messages: [{ role: "user", con
 
 describe("chat: replies and tools", () => {
   it("returns the model's reply and passes only the knowledge in the system prompt", async () => {
-    const model = scripted([{ text: "He builds software." }]);
+    const model = scripted([{ text: "[ON] He builds software." }]);
     const res = await handleChat(post(ask()), base({ model }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ reply: "He builds software.", actions: [], draft: null });
     const prompt = JSON.stringify(model.doGenerateCalls[0]!.prompt);
     expect(prompt).toContain("PROFILE: Tushar - engineer");
+  });
+
+  it("replaces an off-topic answer, whatever the model wrote", async () => {
+    const model = scripted([{ text: "[OFF] 2 + 2 is 4." }]);
+    const body = await (await handleChat(post(ask("what is 2+2")), base({ model }))).json();
+    expect(body.reply).toMatch(/only answer questions about Tushar/);
   });
 
   it("focusNode returns a validated action", async () => {
@@ -201,7 +207,7 @@ describe("chat knowledge: public data only", () => {
     const c = collectionsFor(t.db);
     const now = new Date();
     const common = { createdAt: now, updatedAt: now };
-    await c.profile.insertOne({ _id: "profile", name: "Tushar", headline: "Engineer", identity: "x", bio: "Public bio", socialLinks: [], status: "published", publishedAt: now, adminNotes: "PRIVATE-PROFILE-NOTE", ...common } as never);
+    await c.profile.insertOne({ _id: "profile", name: "Tushar", headline: "Engineer", identity: "x", bio: "Public bio", socialLinks: [{ label: "GitHub", url: "https://github.com/example-user" }], status: "published", publishedAt: now, adminNotes: "PRIVATE-PROFILE-NOTE", ...common } as never);
     const proj = (slug: string, status: "draft" | "published", adminNotes: string) => ({ slug, title: `T-${slug}`, summary: `S-${slug}`, problem: "", solution: "", myContribution: "", technologies: [], features: [], architectureOverview: "", screenshots: [], featured: false, order: 0, seo: {}, status, publishedAt: status === "published" ? now : null, adminNotes, ...common });
     await c.projects.insertMany([proj("pub", "published", "PRIVATE-PROJECT-NOTE"), proj("draft", "draft", "PRIVATE-DRAFT-NOTE")] as never);
     const note = (title: string, status: "draft" | "published", approved: boolean) => ({ title, content: `C-${title}`, tags: [], status, approvedForPublicChat: approved, publishedAt: status === "published" ? now : null, adminNotes: "PRIVATE-NOTE-ADMIN", ...common });
@@ -210,6 +216,7 @@ describe("chat knowledge: public data only", () => {
     const k = await buildKnowledge();
     expect(k).toContain("Public bio");
     expect(k).toContain("T-pub");
+    expect(k).toContain("https://github.com/example-user");
     expect(k).toContain("C-ok-note");
     for (const forbidden of ["PRIVATE-", "T-draft", "C-unapproved", "C-draft-note"]) expect(k).not.toContain(forbidden);
   });

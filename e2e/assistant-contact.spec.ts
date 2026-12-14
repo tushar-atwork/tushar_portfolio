@@ -43,7 +43,8 @@ test.describe("contact form", () => {
     await expect(page.getByRole("heading", { name: "Review your message" })).toBeVisible();
     await expect(page.getByText("Nothing is sent until you press Send.")).toBeVisible();
     expect(await messageCount()).toBe(0);
-    await page.screenshot({ path: `${SHOTS}/contact-review.png`, fullPage: true });
+    // Not full-page: that stretches the window to the whole document, which moves the 3D story.
+    await page.screenshot({ path: `${SHOTS}/contact-review.png` });
     // Edit goes back with the text kept.
     await page.getByRole("button", { name: "Edit" }).click();
     await expect(page.getByLabel("Message")).toHaveValue(/enjoyed your portfolio/);

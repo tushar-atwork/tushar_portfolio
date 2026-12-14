@@ -22,3 +22,10 @@ export function projectAt(local: number, count: number): number {
   const f = Math.min(0.999, Math.max(0, (local - 0.1) / 0.65));
   return Math.floor(f * count);
 }
+
+/** The scroll position where the story is over: the portfolio starts to appear, or the page ends. */
+export function storyEnd(): number {
+  const end = document.documentElement.scrollHeight - window.innerHeight;
+  const finale = document.getElementById("portfolio");
+  return finale?.offsetHeight ? Math.min(end, finale.getBoundingClientRect().top + window.scrollY - window.innerHeight) : end;
+}
