@@ -3,7 +3,7 @@
  * Pure data with safe default text; the CMS (Settings.story) can override the text.
  * The defaults describe what the character is doing, never achievements or habits.
  */
-export const CHAPTER_IDS = ["wake", "about", "skills", "experience", "break", "ai-lab", "prep", "work", "contact"] as const;
+export const CHAPTER_IDS = ["wake", "about", "commute", "skills", "experience", "break", "ai-lab", "gym", "prep", "work", "contact"] as const;
 export type ChapterId = (typeof CHAPTER_IDS)[number];
 
 export type Chapter = { id: ChapterId; time: string; title: string; caption: string };
@@ -11,12 +11,14 @@ export type Chapter = { id: ChapterId; time: string; title: string; caption: str
 export const CHAPTERS: Record<ChapterId, Chapter> = {
   wake: { id: "wake", time: "06:30", title: "Morning", caption: "From waking up to building the future." },
   about: { id: "about", time: "07:15", title: "Getting ready", caption: "" },
+  commute: { id: "commute", time: "08:30", title: "Commute", caption: "Off to the office, earphones in." },
   skills: { id: "skills", time: "09:00", title: "Developer mode", caption: "" },
   experience: { id: "experience", time: "11:00", title: "At work", caption: "" },
   break: { id: "break", time: "13:30", title: "Lunch", caption: "Lunch, away from the screen." },
   "ai-lab": { id: "ai-lab", time: "15:00", title: "Learning and experiments", caption: "Learning projects, separate from work experience." },
-  prep: { id: "prep", time: "18:00", title: "Placement preparation", caption: "Getting ready for placements." },
-  work: { id: "work", time: "20:00", title: "Building", caption: "Projects, open on the laptop." },
+  gym: { id: "gym", time: "18:00", title: "Evening", caption: "Bus ride out of the office, then the gym." },
+  prep: { id: "prep", time: "20:00", title: "Placement preparation", caption: "Getting ready for placements." },
+  work: { id: "work", time: "21:00", title: "Building", caption: "Projects, open on the laptop." },
   contact: { id: "contact", time: "23:00", title: "Night", caption: "Say hello before the lights go out." },
 };
 

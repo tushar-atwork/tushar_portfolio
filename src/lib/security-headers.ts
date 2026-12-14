@@ -31,6 +31,12 @@ export function buildCsp(isDev: boolean): string {
     .join("; ");
 }
 
+/** The resume alone may be framed, and only by this site: it is what the preview window shows. */
+export const RESUME_FRAME_HEADERS: Header[] = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+];
+
 export function securityHeaders(isDev: boolean): Header[] {
   return [
     { key: "Content-Security-Policy", value: buildCsp(isDev) },

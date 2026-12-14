@@ -41,6 +41,7 @@ export const loadSiteData = cache(async (): Promise<SiteData> => {
   ]);
 
   const labelFor = (id: NavItem["id"]) => settings?.scene.nodes.find((n) => n.id === id)?.label || DEFAULT_LABELS[id];
+  const hidden: readonly string[] = settings?.display?.hiddenChapters ?? [];
   const visible: Array<[NavItem["id"], boolean]> = [
     ["about", !!profile && (!!profile.bio || !!profile.location)],
     ["skills", skills.length > 0],
@@ -53,6 +54,6 @@ export const loadSiteData = cache(async (): Promise<SiteData> => {
     profile, settings,
     projects: projects.items, skills, experience, aiExperiments: aiExperiments.items,
     cloudName: getCloudName(),
-    nav: visible.filter(([, on]) => on).map(([id]) => ({ id, label: labelFor(id), href: `/#${id}` })),
+    nav: visible.filter(([id, on]) => on && !hidden.includes(id)).map(([id]) => ({ id, label: labelFor(id), href: `/#${id}` })),
   };
 });

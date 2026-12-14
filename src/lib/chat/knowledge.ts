@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  getPublishedProfile, listApprovedAiNotes, listPublishedAiExperiments, listPublishedExperience,
+  getPublishedProfile, getPublishedProjectBySlug, listApprovedAiNotes, listPublishedAiExperiments, listPublishedExperience,
   listPublishedProjects, listPublishedSkills,
 } from "../data/public.ts";
 
@@ -21,6 +21,13 @@ export async function buildKnowledge(): Promise<string> {
   if (profile) {
     parts.push(`PROFILE: ${profile.name}${profile.headline ? ` - ${profile.headline}` : ""}${profile.location ? `. Based in ${profile.location}` : ""}. ${clip(profile.bio, 1500)}`);
   }
+  const details = await Promise.all(projects.items.map((p) => getPublishedProjectBySlug(p.slug)));
+  const links = [
+    ...(profile?.socialLinks ?? []).map((l) => `- ${l.label}: ${l.url}`),
+    ...details.flatMap((p) => (p ? [p.githubUrl && `- ${p.title} source code: ${p.githubUrl}`, p.liveUrl && `- ${p.title} live site: ${p.liveUrl}`] : [])).filter(Boolean),
+  ];
+  // Early in the text, so a long portfolio never pushes the links past the length cap.
+  if (links.length) parts.push("LINKS:\n" + links.join("\n"));
   if (projects.items.length) {
     parts.push("PROJECTS:\n" + projects.items.map((p) => `- ${p.title}: ${clip(p.summary, 300)} [${p.technologies.join(", ")}]`).join("\n"));
   }

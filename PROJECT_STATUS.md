@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Architecture: v4 (Next.js 16 on Vercel, MongoDB Atlas native driver + Zod, Cloudinary, Gemini via Vercel AI SDK; no Redis, no Docker, no separate backend, no GSAP, no Mongoose).
+Architecture: v4 (Next.js 16 on Vercel, MongoDB Atlas native driver + Zod, Cloudinary, Gemini via Vercel AI SDK; no Redis, no Docker, no separate backend, GSAP ScrollTrigger on the home story only (lazy), no Mongoose).
 
 ## Phase checklist
 

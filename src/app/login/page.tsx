@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { adminHref } from "@/lib/auth/paths";
 import { getAdminSession } from "@/lib/auth/require-admin";
+import { bodyFont, displayFont } from "@/lib/site/fonts";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +18,13 @@ export const metadata: Metadata = {
 export default async function LoginPage() {
   if (await getAdminSession()) redirect(adminHref());
   return (
-    <main id="main" className="container">
-      <h1>Admin sign in</h1>
-      <LoginForm />
-    </main>
+    <div className={`admin login-shell ${displayFont.variable} ${bodyFont.variable}`}>
+      <main id="main" className="login-card">
+        <p className="admin-brand">Studio</p>
+        <h1>Admin sign in</h1>
+        <LoginForm />
+        <p className="muted"><Link href="/">← Back to the site</Link></p>
+      </main>
+    </div>
   );
 }

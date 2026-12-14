@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { isTimeZone } from "../routine.ts";
+import { AUDIO_FORMATS, AUDIO_SLOTS, type AudioSlot } from "../sound/catalog.ts";
 import { CHAPTER_IDS, type ChapterId } from "../story/config.ts";
+import { ICON_IMAGE_MAX, ICON_IMAGE_PATTERN, SOCIAL_ICON_CHOICES } from "../site/social.ts";
 
 /**
  * Single source of truth for all 11 collections.
@@ -55,7 +58,12 @@ export const profilePublicShape = {
   bio: longText,
   avatar: imageSchema.optional(),
   location: z.string().trim().max(120).optional(),
-  socialLinks: z.array(z.object({ label: shortText, url })).max(12).default([]),
+  socialLinks: z.array(z.object({
+    label: shortText,
+    url,
+    icon: z.enum(SOCIAL_ICON_CHOICES).optional(), // absent: detected from the address
+    iconImage: z.string().max(ICON_IMAGE_MAX).regex(ICON_IMAGE_PATTERN).optional(),
+  })).max(12).default([]),
 };
 export const profilePublicSchema = z.object(profilePublicShape);
 export const profileDocSchema = z.object({ ...profilePublicShape, ...contentPrivate });
@@ -182,8 +190,47 @@ export const storySchema = z.strictObject({
     .optional(),
 });
 
+/** Voice introduction, the live "right now" routine and which sounds are switched off. */
+export const liveSchema = z.strictObject({
+  introText: z.string().trim().max(600).optional(),
+  timezone: z.string().trim().max(64).refine(isTimeZone, "Unknown time zone, for example Asia/Kolkata").optional(),
+  gymStartHour: z.number().int().min(0).max(23).optional(),
+  gymEndHour: z.number().int().min(0).max(23).optional(),
+  disabledSounds: z.array(z.enum(AUDIO_SLOTS)).max(AUDIO_SLOTS.length).optional(),
+});
+
+const storedAudioSchema = z.object({ publicId: z.string().min(1).max(300), format: z.enum(AUDIO_FORMATS) });
+/** Uploaded replacements for the built-in sounds. Written only by the audio upload route. */
+export const audioSchema = z.object(
+  Object.fromEntries(AUDIO_SLOTS.map((slot) => [slot, storedAudioSchema.optional()])) as Record<AudioSlot, z.ZodOptional<typeof storedAudioSchema>>,
+);
+
+/** Wording of the assistant button and panel. */
+export const assistantSchema = z.strictObject({
+  visible: z.boolean().optional(),
+  buttonLabel: z.string().trim().max(40).optional(),
+  welcome: z.string().trim().max(300).optional(),
+  suggestions: z.array(z.string().trim().min(1).max(120)).max(6).optional(),
+});
+
+/** Which parts of the home page are shown. Anything left out is on. */
+export const displaySchema = z.strictObject({
+  opening: z.boolean().optional(),
+  titleCards: z.boolean().optional(),
+  deskScreen: z.boolean().optional(),
+  finale: z.boolean().optional(),
+  playback: z.boolean().optional(),
+  auto3d: z.boolean().optional(),
+  // The first and last chapters carry the introduction and the contact form, so they always show.
+  hiddenChapters: z.array(z.enum(CHAPTER_IDS).exclude(["wake", "contact"])).max(CHAPTER_IDS.length).optional(),
+});
+
 export const settingsPublicShape = {
+  assistant: assistantSchema.optional(),
+  display: displaySchema.optional(),
   story: storySchema.optional(),
+  live: liveSchema.optional(),
+  audio: audioSchema.optional(),
   defaultTheme: z.enum(["system", "light", "dark"]).default("system"),
   scene: z.object({
     nodes: z.array(sceneNodeSchema).min(1).max(12),
@@ -198,13 +245,24 @@ export const settingsPublicShape = {
   }),
 };
 // A malformed stored story falls back to the defaults instead of discarding the rest of the settings.
-export const settingsPublicSchema = z.object({ ...settingsPublicShape, story: storySchema.optional().catch(undefined) });
+export const settingsPublicSchema = z.object({
+  ...settingsPublicShape,
+  story: storySchema.optional().catch(undefined),
+  live: liveSchema.optional().catch(undefined),
+  audio: audioSchema.optional().catch(undefined),
+  assistant: assistantSchema.optional().catch(undefined),
+  display: displaySchema.optional().catch(undefined),
+});
 export const settingsDocSchema = z.object({
   ...settingsPublicShape,
   // PRIVATE: abuse and cost controls
   chat: z
     .object({
       enabled: z.boolean().default(true),
+      /** Gemini model name. Empty uses GEMINI_MODEL from the environment. */
+      model: z.string().trim().max(80).regex(/^[A-Za-z0-9._-]*$/, "Letters, digits, dots and dashes only").optional(),
+      /** The owner's notes on tone and style, added below the assistant's fixed rules. */
+      instructions: z.string().trim().max(1500).optional(),
       maxInputChars: z.number().int().positive().default(500),
       maxOutputTokens: z.number().int().positive().default(600),
       historyLimit: z.number().int().positive().default(8),

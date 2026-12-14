@@ -4,13 +4,19 @@
 // NOTE: this overwrites .next with a build of the test data; run `npm run build` afterwards for normal use.
 import { spawn, spawnSync } from "node:child_process";
 import { loadEnvFile } from "node:process";
+import { randomBytes } from "node:crypto";
+import { hash } from "@node-rs/argon2";
 import { dropDb, seedFixtures } from "./fixtures.mjs";
 
 loadEnvFile(".env.local");
 const URI = process.env.MONGODB_URI;
 const DB = "portfolio_e2e";
 const PORT = 3102;
-const env = { ...process.env, MONGODB_DB: DB, NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${PORT}`, E2E_BASE_URL: `http://127.0.0.1:${PORT}`, E2E_DB: DB,
+// A one-off admin account for the browser tests; your own credentials are not used.
+const password = randomBytes(18).toString("base64url");
+const admin = { ADMIN_USERNAME: "e2e-admin", // Next expands "$name" in environment values, so each dollar sign is escaped, as in .env files.
+ADMIN_PASSWORD_HASH: (await hash(password)).replaceAll("$", "\\$"), E2E_ADMIN_USERNAME: "e2e-admin", E2E_ADMIN_PASSWORD: password };
+const env = { ...process.env, ...admin, MONGODB_DB: DB, NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${PORT}`, E2E_BASE_URL: `http://127.0.0.1:${PORT}`, E2E_DB: DB,
   // Simulates Vercel's trusted client-IP header (see verify-admin-flow); the assistant is switched on with a FAKE key and its replies are mocked in the browser.
   VERCEL: "1", GOOGLE_GENERATIVE_AI_API_KEY: "e2e-fake-key-not-real" };
 

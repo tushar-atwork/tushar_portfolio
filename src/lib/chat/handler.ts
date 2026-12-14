@@ -3,9 +3,11 @@ import { createGoogle } from "@ai-sdk/google";
 import { generateText, isStepCount, type LanguageModel } from "ai";
 import { isSameOrigin } from "../auth/request-guards.ts";
 import { getChatSettings, type ChatSettings } from "../data/chat-settings.ts";
+import { readGeminiKey } from "../data/private-docs.ts";
 import { parseEnvSubset } from "../env.ts";
 import { captureException } from "../monitoring.ts";
 import { RATE_POLICIES, checkIpRateLimit, consumeDailyBudget, rateLimitResponse, type LimiterDeps } from "../rate-limit/limiter.ts";
+import { enforceScope, marked, onlyKnownLinks } from "./guard.ts";
 import { buildKnowledge, searchNotes } from "./knowledge.ts";
 import { buildSystemPrompt } from "./prompt.ts";
 import { chatRequestSchema, type ChatReply } from "./schema.ts";
@@ -53,9 +55,12 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
   try {
     const env = parseEnvSubset(["AI_ENABLED", "GOOGLE_GENERATIVE_AI_API_KEY", "GEMINI_MODEL"], process.env);
     apiKey = env.GOOGLE_GENERATIVE_AI_API_KEY;
-    modelName = env.GEMINI_MODEL;
-    if (!env.AI_ENABLED || (!deps.model && !apiKey)) return json({ error: "chat_disabled", message: "The assistant is not available right now." }, 503);
+    if (!env.AI_ENABLED) return json({ error: "chat_disabled", message: "The assistant is not available right now." }, 503);
     settings = deps.settings ?? (await getChatSettings());
+    modelName = settings.model || env.GEMINI_MODEL;
+    // A key saved in the admin area wins over the environment.
+    if (!deps.model && !deps.settings) apiKey = (await readGeminiKey()) ?? apiKey;
+    if (!deps.model && !apiKey) return json({ error: "chat_disabled", message: "The assistant is not available right now." }, 503);
   } catch (error) {
     captureException(error, { area: "chat-config" });
     return json({ error: "temporarily_unavailable", message: "The assistant is not available right now." }, 503);
@@ -74,7 +79,7 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
   if (last.content.length > settings.maxInputChars) {
     return json({ error: "message_too_long", message: `Please keep messages under ${settings.maxInputChars} characters.` }, 422);
   }
-  const clipped = messages.map((m) => ({ role: m.role, content: m.content.slice(0, m.role === "user" ? settings.maxInputChars : 2000) }));
+  const clipped = messages.map((m) => ({ role: m.role, content: m.role === "user" ? m.content.slice(0, settings.maxInputChars) : marked(m.content.slice(0, 2000)) }));
 
   let knowledge: string;
   try {
@@ -83,7 +88,7 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     captureException(error, { area: "chat-knowledge" });
     return json({ error: "temporarily_unavailable", message: "The assistant is not available right now." }, 503);
   }
-  const system = buildSystemPrompt(knowledge);
+  const system = buildSystemPrompt(knowledge, settings.instructions);
 
   // Budgets are reserved up front from a conservative estimate (about 3 chars per token), so a failure never overspends.
   const inputChars = system.length + clipped.reduce((n, m) => n + m.content.length, 0);
@@ -103,10 +108,11 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       tools: createChatTools(collector, deps.searchNotes ?? searchNotes),
       stopWhen: isStepCount(4),
       maxOutputTokens: settings.maxOutputTokens,
-      temperature: 0.3,
+      temperature: 0.1,
       timeout: MODEL_TIMEOUT_MS,
     });
-    const reply = (result.text || "").trim().slice(0, MAX_REPLY_CHARS) || "Sorry, I couldn't come up with an answer. Please try rephrasing.";
+    const acted = collector.actions.length > 0 || collector.draft !== null;
+    const reply = onlyKnownLinks(enforceScope(result.text || "", acted), knowledge).slice(0, MAX_REPLY_CHARS);
     const body: ChatReply = { reply, actions: collector.actions, draft: collector.draft };
     return json(body);
   } catch (error) {

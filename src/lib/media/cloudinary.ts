@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { parseEnvSubset } from "../env.ts";
+import { AUDIO_FORMATS } from "../sound/catalog.ts";
 import { ALLOWED_FORMATS, MEDIA_ROOT, MEDIA_TARGETS, type MediaTarget } from "./targets.ts";
 
 export type CloudinaryConfig = { cloudName: string; apiKey: string; apiSecret: string };
@@ -96,5 +97,54 @@ export function getCloudName(): string | null {
     return parseEnvSubset(["CLOUDINARY_CLOUD_NAME"], process.env).CLOUDINARY_CLOUD_NAME ?? null;
   } catch {
     return null;
+  }
+}
+
+// ---------- audio (Cloudinary treats sound files as "video") ----------
+export const AUDIO_FOLDER = `${MEDIA_ROOT}/audio`;
+
+export function createAudioTicket(config: CloudinaryConfig, nowMs = Date.now()): UploadTicket {
+  const params = { allowed_formats: AUDIO_FORMATS.join(","), folder: AUDIO_FOLDER, timestamp: Math.floor(nowMs / 1000) };
+  return {
+    uploadUrl: `https://api.cloudinary.com/v1_1/${config.cloudName}/video/upload`,
+    fields: {
+      api_key: config.apiKey,
+      timestamp: String(params.timestamp),
+      signature: signParams(params, config.apiSecret),
+      folder: params.folder,
+      allowed_formats: params.allowed_formats,
+    },
+  };
+}
+
+/** Looks an uploaded sound up on Cloudinary. null = does not exist. */
+export async function fetchAudioResource(publicId: string, config: CloudinaryConfig): Promise<{ format: string; bytes: number } | null> {
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${config.cloudName}/resources/video/upload/${publicId.split("/").map(encodeURIComponent).join("/")}`,
+    { headers: { Authorization: basicAuth(config) }, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" },
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`cloudinary_lookup_failed_${res.status}`);
+  const body = (await res.json()) as Partial<{ format: string; bytes: number }>;
+  if (!body.format || !body.bytes) throw new Error("cloudinary_bad_response");
+  return { format: body.format.toLowerCase(), bytes: body.bytes };
+}
+
+/** Best-effort removal of a sound we no longer reference. */
+export async function destroyAudio(publicId: string, config: CloudinaryConfig, nowMs = Date.now()): Promise<boolean> {
+  const timestamp = Math.floor(nowMs / 1000);
+  const form = new URLSearchParams({
+    public_id: publicId,
+    timestamp: String(timestamp),
+    api_key: config.apiKey,
+    signature: signParams({ public_id: publicId, timestamp }, config.apiSecret),
+  });
+  try {
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${config.cloudName}/video/destroy`, {
+      method: "POST", body: form, signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    return res.ok && ((await res.json()) as { result?: string }).result === "ok";
+  } catch {
+    return false;
   }
 }

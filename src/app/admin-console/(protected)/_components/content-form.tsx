@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldSpec } from "@/lib/cms/entities";
+import { LinksEditor, type LinkRow } from "./links-editor";
 
 type Issue = { path: string; message: string };
 type Values = Record<string, unknown>;
@@ -28,8 +29,16 @@ export type ContentFormProps = {
 
 const asString = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const asLines = (v: unknown) => (Array.isArray(v) ? v.map(String).join("\n") : "");
-const asLinks = (v: unknown) =>
-  Array.isArray(v) ? v.map((l: { label?: string; url?: string }) => `${l.label ?? ""} | ${l.url ?? ""}`).join("\n") : "";
+// Links are edited as rows; the draft holds them as JSON.
+const asLinks = (v: unknown) => JSON.stringify(Array.isArray(v) ? v : []);
+const toLinks = (raw: string) => (JSON.parse(raw) as LinkRow[])
+  .filter((l) => l.label.trim() || l.url.trim())
+  .map(({ label, url, icon, iconImage }) => ({
+    label: label.trim(),
+    url: url.trim(),
+    ...(icon && icon !== "auto" && !(icon === "custom" && !iconImage) ? { icon } : {}),
+    ...(icon === "custom" && iconImage ? { iconImage } : {}),
+  }));
 
 function toDraft(fields: FieldSpec[], initial: Values): Record<string, string | boolean> {
   const draft: Record<string, string | boolean> = {};
@@ -56,12 +65,7 @@ function toBody(fields: FieldSpec[], draft: Record<string, string | boolean>): V
       case "list":
         body[f.key] = String(raw).split("\n").map((s) => s.trim()).filter(Boolean);
         break;
-      case "links":
-        body[f.key] = String(raw).split("\n").map((s) => s.trim()).filter(Boolean).map((line) => {
-          const [label, ...rest] = line.split("|");
-          return { label: (label ?? "").trim(), url: rest.join("|").trim() };
-        });
-        break;
+      case "links": body[f.key] = toLinks(String(raw)); break;
       case "seo":
         body[f.key] = { title: draft[`${f.key}.title`], description: draft[`${f.key}.description`] };
         break;
@@ -222,7 +226,9 @@ export function ContentForm(props: ContentFormProps) {
             ) : (
               <>
                 <label htmlFor={id}>{f.label}{f.optional ? "" : " *"}</label>
-                {f.kind === "textarea" || f.kind === "list" || f.kind === "links" ? (
+                {f.kind === "links" ? (
+                  <LinksEditor id={id} value={String(draft[f.key])} onChange={(next) => set(f.key, next)} />
+                ) : f.kind === "textarea" || f.kind === "list" ? (
                   <textarea {...common} rows={f.rows ?? (f.kind === "textarea" ? 4 : 4)} maxLength={f.max ?? 5000} value={String(draft[f.key])} onChange={(e) => set(f.key, e.target.value)} />
                 ) : (
                   <input
@@ -237,7 +243,6 @@ export function ContentForm(props: ContentFormProps) {
               </>
             )}
             {f.kind === "list" && <small id={`${id}-help`} className="muted">One item per line.</small>}
-            {f.kind === "links" && <small id={`${id}-help`} className="muted">One per line: Label | https://example.com</small>}
             {f.help && f.kind !== "list" && f.kind !== "links" && <small id={`${id}-help`} className="muted">{f.help}</small>}
             {err && <small id={`${id}-err`} className="field-error">{err}</small>}
           </div>

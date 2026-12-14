@@ -111,7 +111,7 @@ describe("public site", () => {
       expect(out).toContain(expected);
     }
     expect(out).not.toContain("Coding practice");
-    for (const id of ["wake", "about", "skills", "experience", "break", "ai-lab", "prep", "work", "contact"]) expect(out).toContain(`href="#${id}"`);
+    for (const id of ["wake", "about", "skills", "experience", "break", "ai-lab", "prep", "work", "contact"]) expect(out).toContain(`<section id="${id}"`);
   });
 
   it("the hero image is eager and the JSON-LD cannot break out of its script tag", async () => {
